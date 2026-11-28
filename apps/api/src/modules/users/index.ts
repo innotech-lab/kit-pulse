@@ -1,11 +1,12 @@
 // Daniel. Comptes et IDs KIT-HUB (USER-001 a USER-005).
-import { CreateUserInput, EmailDomainInput, Id, ResetPasswordInput, UpdateUserInput, type DirectoryEntry } from '@kit-pulse/contracts';
+import { CreateUserInput, EmailDomainInput, FaceEnrollInput, Id, ResetPasswordInput, UpdateUserInput, type DirectoryEntry } from '@kit-pulse/contracts';
 import { hashPassword, transaction } from '../../../../../db/lib.ts';
 import { audit } from '../../core/audit.ts';
 import type { Ctx } from '../../core/context.ts';
 import { badRequest, conflict, notFound } from '../../core/errors.ts';
-import { createModule, parse, todo } from '../../core/module.ts';
+import { createModule, parse } from '../../core/module.ts';
 import { notify } from '../../core/notify.ts';
+import { buildTemplate, MODEL, toBlob } from '../../face/engine.ts';
 import { closeAllSessions, toUser } from '../../core/session.ts';
 
 export default function usersModule(ctx: Ctx) {
@@ -66,9 +67,12 @@ export default function usersModule(ctx: Ctx) {
     const id = parse(Id, params.id);
     byId(id);
     if (id === user.id) throw badRequest('SELF_DEACTIVATE', 'On ne desactive pas son propre compte.');
-    ctx.db.prepare('UPDATE users SET is_active = 0, updated_at = ? WHERE id = ?').run(ctx.now().toISOString(), id);
-    closeAllSessions(ctx, id);
-    audit(ctx, user.id, 'USER_DEACTIVATE', 'user', id);
+    transaction(ctx.db, () => {
+      ctx.db.prepare('UPDATE users SET is_active = 0, updated_at = ? WHERE id = ?').run(ctx.now().toISOString(), id);
+      ctx.db.prepare('DELETE FROM face_templates WHERE user_id = ?').run(id);
+      closeAllSessions(ctx, id);
+      audit(ctx, user.id, 'USER_DEACTIVATE', 'user', id);
+    });
     return toUser(byId(id));
   });
   route('post', '/:id/activate', ({ params, user }) => {
@@ -88,8 +92,28 @@ export default function usersModule(ctx: Ctx) {
     notify(ctx, [id], { kind: 'PASSWORD_RESET', title: 'Mot de passe réinitialisé', body: 'Votre mot de passe a été réinitialisé par un administrateur.', link: null });
   });
   // --- V2-L4 (Codex) : visage enregistre chez l admin ---
-  route('get', '/:id/face', todo('V2-L4'));
-  route('post', '/:id/face', todo('V2-L4'));
-  route('delete', '/:id/face', todo('V2-L4'));
+  const faceStatus = (id: number) => {
+    const row = ctx.db.prepare('SELECT f.created_at, f.samples, u.full_name FROM face_templates f JOIN users u ON u.id = f.enrolled_by WHERE f.user_id = ?').get(id);
+    return row ? { enrolled: true, enrolledAt: row.created_at, enrolledBy: row.full_name, samples: row.samples } : { enrolled: false, enrolledAt: null, enrolledBy: null, samples: 0 };
+  };
+  route('get', '/:id/face', ({ params }) => { const id = parse(Id, params.id); byId(id); return faceStatus(id); });
+  route('post', '/:id/face', async ({ params, body, user }) => {
+    const id = parse(Id, params.id), input = parse(FaceEnrollInput, body);
+    if (byId(id).is_active !== 1) throw badRequest('INACTIVE_USER', 'Le compte est désactivé.');
+    const result = await buildTemplate(input.photos.map((photo) => Buffer.from(photo.slice('data:image/jpeg;base64,'.length), 'base64')));
+    if ('error' in result) throw badRequest(result.error, result.error === 'NOT_ENOUGH_FACES' ? 'Visage non détecté sur assez de photos' : 'Les photos ne montrent pas la même personne');
+    const now = ctx.now().toISOString();
+    transaction(ctx.db, () => {
+      if (byId(id).is_active !== 1) throw badRequest('INACTIVE_USER', 'Le compte est désactivé.');
+      ctx.db.prepare('INSERT OR REPLACE INTO face_templates (user_id, embedding, model, samples, consent_at, enrolled_by, created_at) VALUES (?,?,?,?,?,?,?)')
+        .run(id, toBlob(result.descriptor), MODEL, result.samples, now, user.id, now);
+      audit(ctx, user.id, 'FACE_ENROLL', 'user', id, { samples: result.samples });
+    });
+    return faceStatus(id);
+  });
+  route('delete', '/:id/face', ({ params, user }) => {
+    const id = parse(Id, params.id); byId(id);
+    transaction(ctx.db, () => { ctx.db.prepare('DELETE FROM face_templates WHERE user_id = ?').run(id); audit(ctx, user.id, 'FACE_DELETE', 'user', id); });
+  });
   return router;
 }

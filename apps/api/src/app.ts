@@ -19,6 +19,7 @@ export async function createApp(ctx: Ctx) {
   });
   // Le pointage d'arrivee transporte une photo (JPEG < 300 Ko) : limite plus large pour cette seule route.
   app.use('/api/presence/punch', express.json({ limit: '450kb' }));
+  app.use('/api/users', express.json({ limit: '2mb' }));
   app.use('/api', express.json({ limit: '100kb' }));
   // Protection CSRF : cookie SameSite=Strict + en-tete impossible a poser depuis un formulaire tiers.
   app.use('/api', (req, _res, next) => {
