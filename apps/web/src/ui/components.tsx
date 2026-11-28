@@ -17,6 +17,8 @@ const PATHS = {
   login: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
   plus: 'M12 5v14M5 12h14',
   check: 'M20 6L9 17l-5-5',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2',
   x: 'M18 6L6 18M6 6l12 12',
   alert: 'M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0',
   info: 'M12 16v-4M12 8h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
@@ -69,8 +71,17 @@ export const Stat = ({ label, value, note, accent, onClick }: { label: string; v
 };
 
 /* ---------- Champs ---------- */
-export const Field = ({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) =>
-  <label className="field">{label}<input {...p} />{hint && <small>{hint}</small>}</label>;
+export function Field({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const [shown, setShown] = useState(false);
+  if (p.type !== 'password') return <label className="field">{label}<input {...p} />{hint && <small>{hint}</small>}</label>;
+  // Mot de passe : un oeil pour voir ce qu'on tape.
+  return <label className="field">{label}<span className="field-pass">
+    <input {...p} type={shown ? 'text' : 'password'} />
+    <button type="button" className="field-eye" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={shown} title={shown ? 'Masquer' : 'Afficher'}>
+      <Icon name={shown ? 'eyeOff' : 'eye'} size={18} />
+    </button>
+  </span>{hint && <small>{hint}</small>}</label>;
+}
 export const SelectField = ({ label, children, ...p }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) =>
   <label className="field">{label}<select {...p}>{children}</select></label>;
 export const TextArea = ({ label, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) =>

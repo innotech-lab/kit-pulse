@@ -568,3 +568,10 @@ tbody tr:hover { background: var(--surface-2); }
 .arrive-note { text-align: center; font-size: var(--t-sm); }
 .arrive-busy.is-sent { background: rgb(29 122 75 / 0.55); }
 .arrive-check { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: var(--ok); }
+
+/* Mot de passe : oeil pour afficher / masquer */
+.field-pass { position: relative; display: block; }
+.field-pass input { width: 100%; padding-right: 44px; }
+.field-eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3, #888); cursor: pointer; }
+.field-eye:hover, .field-eye[aria-pressed="true"] { color: var(--accent); }
+.field-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
