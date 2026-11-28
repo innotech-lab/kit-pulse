@@ -566,3 +566,5 @@ tbody tr:hover { background: var(--surface-2); }
 .arrive-result.is-danger { background: var(--danger-soft); color: var(--danger); }
 .arrive-result span { color: var(--text-2); }
 .arrive-note { text-align: center; font-size: var(--t-sm); }
+.arrive-busy.is-sent { background: rgb(29 122 75 / 0.55); }
+.arrive-check { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: var(--ok); }

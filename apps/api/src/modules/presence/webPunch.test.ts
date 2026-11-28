@@ -73,3 +73,19 @@ test('V2-L2 : hors zone et position refusee signales ; appareil d un collegue no
   const sigB = (await api.call('GET', `/presence/reviews/${b.json.id}/signals`, { cookie: rh })).json;
   assert.deepEqual([sigB.device.verdict, sigB.geo.verdict], ['UNKNOWN', 'DENIED']);
 });
+
+test('Retour apres un depart : sans photo, valide d office, sans notification RH ; le retard reste celui de la premiere arrivee', async (t) => {
+  const { api, punch } = await setup(); t.after(() => api.close());
+  const daniel = await api.login('daniel'), rh = await api.login('rh');
+  const key = browserKey();
+  const first = await punch(daniel, 'IN', key, { ...KITHUB, accuracy: 20 });
+  assert.equal(first.json.reviewStatus, 'PENDING');
+  assert.equal((await punch(daniel, 'OUT', key, { ...KITHUB, accuracy: 20 })).status, 201);
+  const before = (await api.call('GET', '/notifications', { cookie: rh })).json.items.length;
+  const back = await punch(daniel, 'IN', key, { ...KITHUB, accuracy: 20 }, { photo: null });
+  assert.deepEqual([back.status, back.json.reviewStatus], [201, 'APPROVED']);
+  assert.equal((await api.call('GET', '/notifications', { cookie: rh })).json.items.length, before);
+  // La premiere arrivee reste la reference de la journee (et toujours a valider).
+  const day = (await api.call('GET', '/attendance/me?from=2026-11-25&to=2026-11-25', { cookie: daniel })).json[0];
+  assert.deepEqual([day.firstIn, day.arrivalPending], [first.json.at, true]);
+});

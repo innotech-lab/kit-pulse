@@ -32,9 +32,14 @@ export async function webPunch(ctx: Ctx, user: User, input: WebPunchInput, ip: s
   if (used.type !== input.type) throw badRequest('WRONG_TYPE', 'Le défi ne correspond pas à ce pointage.');
   const type = used.type;
   // 2. Photo obligatoire a l'arrivee (+ images du controle du vivant).
-  const photo = type === 'IN' && input.photo ? jpegBytes(input.photo) : null;
-  if (type === 'IN' && !photo) throw badRequest('PHOTO_REQUIRED', 'Autorisez la webcam : une photo est demandée à l’arrivée.');
-  const liveness = type === 'IN' ? input.livenessFrames.map(jpegBytes) : [];
+  // Retour (pause, course) : une arrivee valable existe deja aujourd'hui. Seule la PREMIERE arrivee du jour demande
+  // la photo et la validation RH ; un retour se pointe comme un depart (appareil + position, sans photo ni notification).
+  const today = localParts(now, ctx.config.timezone).date;
+  const isReturn = type === 'IN' && !!ctx.db.prepare("SELECT 1 FROM punches WHERE user_id = ? AND work_date = ? AND type = 'IN' AND review_status != 'REJECTED'").get(user.id, today);
+  const firstArrival = type === 'IN' && !isReturn;
+  const photo = firstArrival && input.photo ? jpegBytes(input.photo) : null;
+  if (firstArrival && !photo) throw badRequest('PHOTO_REQUIRED', 'Autorisez la webcam : une photo est demandée à l’arrivée.');
+  const liveness = firstArrival ? input.livenessFrames.map(jpegBytes) : [];
   // 3. Indices : appareil, lieu, visage.
   const device = checkDevice(ctx, user.id, input.nonce, input.deviceKeyId, input.deviceSignature, input.fingerprint);
   const geo = checkGeo(ctx, input.geo, input.geoError);
@@ -44,7 +49,7 @@ export async function webPunch(ctx: Ctx, user: User, input: WebPunchInput, ip: s
     const date = localParts(now, ctx.config.timezone).date;
     const last = ctx.db.prepare("SELECT type FROM punches WHERE user_id = ? AND work_date = ? AND review_status != 'REJECTED' ORDER BY at DESC, id DESC LIMIT 1").get(user.id, date) as { type: PunchType } | undefined;
     if ((last?.type === 'IN' ? 'OUT' : 'IN') !== type) throw conflict('WRONG_ORDER', type === 'IN' ? 'Arrivée déjà pointée.' : 'Pointez d’abord votre arrivée.');
-    const review = type === 'IN' ? 'PENDING' : 'APPROVED';
+    const review = firstArrival ? 'PENDING' : 'APPROVED';
     const r = ctx.db.prepare(`INSERT INTO punches (user_id, type, at, work_date, ip, simulated, source, created_by, review_status,
         web_device_id, device_verdict, device_other_user_id, private_mode, face_verdict, face_score, geo_verdict, geo_lat, geo_lng, geo_accuracy_m, geo_distance_m)
       VALUES (?,?,?,?,?,0,'AGENT',?,?, ?,?,?,?, ?,?, ?,?,?,?,?)`)
@@ -60,10 +65,10 @@ export async function webPunch(ctx: Ctx, user: User, input: WebPunchInput, ip: s
     }
     return { id, userId: user.id, type, at, workDate: date, networkId: null, source: 'AGENT' as const, simulated: false, reviewStatus: review as Punch['reviewStatus'], reviewNote: null };
   });
-  audit(ctx, user.id, type === 'IN' ? 'WEB_PUNCH_IN' : 'WEB_PUNCH_OUT', 'punch', punch.id, { device: device.verdict, geo: geo.verdict, face: face.verdict });
+  audit(ctx, user.id, isReturn ? 'WEB_PUNCH_RETURN' : type === 'IN' ? 'WEB_PUNCH_IN' : 'WEB_PUNCH_OUT', 'punch', punch.id, { device: device.verdict, geo: geo.verdict, face: face.verdict });
   // 5. Notifications.
   const hhmm = localParts(now, ctx.config.timezone).time;
-  if (type === 'IN') notifyRoles(ctx, ['ADMIN', 'HR'], { kind: 'ARRIVAL_TO_REVIEW', title: `Arrivée de ${user.fullName} à ${hhmm}`, body: 'À valider', link: '#arrivees' }, user.id);
+  if (firstArrival) notifyRoles(ctx, ['ADMIN', 'HR'], { kind: 'ARRIVAL_TO_REVIEW', title: `Arrivée de ${user.fullName} à ${hhmm}`, body: 'À valider', link: '#arrivees' }, user.id);
   if (device.verdict === 'OTHER' || device.verdict === 'LIKE_OTHER') {
     const other = (ctx.db.prepare('SELECT full_name FROM users WHERE id = ?').get(device.otherUserId) as { full_name: string } | undefined)?.full_name ?? 'un collègue';
     const certain = device.verdict === 'OTHER';

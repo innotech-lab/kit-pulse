@@ -6,7 +6,7 @@ import { defaultDeviceLabel, proveDevice } from '../../core/device.ts';
 import { useHeadPose, type HeadPose } from '../../ui/headPose.ts';
 import { useSession } from '../../core/session.tsx';
 import type { Feature } from '../../core/feature.ts';
-import { Clock, Button, Card, Icon, Modal, DayLine, DayScale, Empty, Loading, Notice, Page, Tag, minutesOf, useAutoRefresh } from '../../ui/components.tsx';
+import { Clock, Button, Card, Icon, Modal, useConfirm, DayLine, DayScale, Empty, Loading, Notice, Page, Tag, minutesOf, useAutoRefresh } from '../../ui/components.tsx';
 
 type Step = 'device' | 'geo' | 'send' | 'saved';
 const STEPS: { key: Step; label: string }[] = [
@@ -122,7 +122,8 @@ function PunchPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<string | null>(null);
-  const [capture, setCapture] = useState<{ phase: 'capture' | 'analysing' | 'result' | 'sending'; photo: string | null; frames: string[]; result: FaceCheckResult | null; run: number } | null>(null);
+  const [capture, setCapture] = useState<{ phase: 'capture' | 'analysing' | 'result' | 'sending' | 'sent'; photo: string | null; frames: string[]; result: FaceCheckResult | null; run: number; sentAt?: string } | null>(null);
+  const { confirm, dialog } = useConfirm();
   const [step, setStep] = useState<Step | null>(null);
   const [done, setDone] = useState<Punch | null>(null);
 
@@ -137,12 +138,22 @@ function PunchPage() {
   /** Envoi du pointage a la RH (apres l'analyse du visage pour une arrivee). */
   async function send(type: PunchType, photo: string | null = null, frames: string[] = []) {
     setBusy(true); setError(''); setDone(null);
-    try { setDone(await punch(type, setStep, photo, user?.fullName ?? 'moi', frames)); setCapture(null); load(); }
+    try {
+      const p = await punch(type, setStep, photo, user?.fullName ?? 'moi', frames);
+      setDone(p); load();
+      setCapture((c) => (c ? { ...c, phase: 'sent', sentAt: p.at } : c));
+    }
     catch (e) { setError((e as Error).message); setStep(null); setCapture((c) => (c ? { ...c, phase: 'result' } : c)); }
     finally { setBusy(false); }
   }
-  function go(type: PunchType) {
-    if (type === 'OUT') { void send('OUT'); return; }
+  async function go(type: PunchType) {
+    if (type === 'OUT') {
+      const since = firstIn ? Math.round((Date.now() - new Date(firstIn).getTime()) / 60_000) : null;
+      const recent = since !== null && since < 30;
+      if (!(await confirm({ title: 'Pointer votre départ maintenant ?', message: recent ? `Attention : vous avez pointé votre arrivée il y a ${since} min.` : 'Votre journée sera marquée comme terminée à cette heure.', confirmLabel: 'Pointer mon départ', danger: recent }))) return;
+      void send('OUT'); return;
+    }
+    if (isReturn) { void send('IN'); return; }
     setError(''); setDone(null); setStep(null);
     setCapture({ phase: 'capture', photo: null, frames: [], result: null, run: Date.now() });
   }
@@ -154,6 +165,8 @@ function PunchPage() {
   const lastOut = today?.next === 'IN' && outs.length ? outs[outs.length - 1]!.at : null;
   const late = firstIn ? minutesOf(firstIn) > 8 * 60 + 10 : false;
   const next = today?.next ?? 'IN';
+  /** Apres un depart : simple retour (sans photo ni validation RH). */
+  const isReturn = next === 'IN' && ins.length > 0;
   const cam = useCamera(!!capture);
   const pose = useHeadPose(cam.video, !!capture && capture.phase === 'capture' && cam.state === 'ready');
   const poseRef = useRef(pose);
@@ -215,10 +228,10 @@ function PunchPage() {
             </p>
           </div>
           <div className="punch-action">
-            <Button size="lg" icon={next === 'IN' ? 'login' : 'logout'} disabled={busy || !today || !!capture} onClick={() => go(next)}>
-              {busy && !capture ? 'Vérification…' : next === 'IN' ? 'Pointer mon arrivée' : 'Pointer mon départ'}
+            <Button size="lg" icon={next === 'IN' ? 'login' : 'logout'} disabled={busy || !today || !!capture} onClick={() => void go(next)}>
+              {busy && !capture ? 'Vérification…' : next === 'OUT' ? 'Pointer mon départ' : isReturn ? 'Pointer mon retour' : 'Pointer mon arrivée'}
             </Button>
-            <small>{next === 'IN' ? 'Une photo de votre visage sera prise, puis vérifiée par les RH' : 'Appareil et position vérifiés au départ'}</small>
+            <small>{next === 'OUT' ? 'Appareil et position vérifiés au départ' : isReturn ? 'Retour après une pause : pas de photo' : 'Une photo de votre visage sera prise, puis vérifiée par les RH'}</small>
           </div>
         </div>
         <div className="punch-ribbon">
@@ -232,9 +245,9 @@ function PunchPage() {
         {error && <Notice tone="danger">{error}</Notice>}
       </section>
 
-      <Modal open={!!capture} size="md" dismissible={false} onClose={() => { if (capture?.phase !== 'sending') { runRef.current = 0; setLive(null); setCapture(null); } }}
+      <Modal open={!!capture} size="md" dismissible={false} onClose={() => { if (capture?.phase !== 'sending' && capture?.phase !== 'analysing') { runRef.current = 0; setLive(null); setCapture(null); } }}
         title="Pointer mon arrivée" meta={now.toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}
-        footer={capture?.phase === 'result' ? <>
+        footer={capture?.phase === 'sent' ? <Button icon="check" onClick={() => setCapture(null)}>Fermer</Button> : capture?.phase === 'result' ? <>
           <Button variant="secondary" onClick={() => { runRef.current = 0; setCapture(null); }}>Annuler</Button>
           {capture.result?.verdict !== 'NO_TEMPLATE' && capture.result?.verdict !== 'UNAVAILABLE' && <Button variant="secondary" icon="refresh" onClick={() => setCapture({ phase: 'capture', photo: null, frames: [], result: null, run: Date.now() })}>Refaire</Button>}
           <Button icon="check" disabled={busy} onClick={() => capture.photo && void send('IN', capture.photo, capture.frames)}>{busy ? 'Envoi…' : 'Envoyer quand même'}</Button>
@@ -253,13 +266,16 @@ function PunchPage() {
               {cam.state === 'denied' ? <>La webcam est bloquée pour ce site. Cliquez sur l’icône de caméra (ou le cadenas) à gauche de l’adresse, choisissez « Autoriser », puis <button type="button" className="link-btn" onClick={() => void cam.retry()}>réessayez</button>.</>
                 : cam.state === 'missing' ? <>Aucune webcam détectée. <button type="button" className="link-btn" onClick={() => void cam.retry()}>Réessayer</button></> : 'Ouverture de la webcam…'}
             </div>}
+            {capture.phase === 'sent' && <div className="arrive-busy is-sent"><span className="arrive-check"><Icon name="check" size={28} /></span>Arrivée envoyée aux RH</div>}
             {(capture.phase === 'analysing' || capture.phase === 'sending') && <div className="arrive-busy"><span className="arrive-spinner" />{capture.phase === 'analysing' ? 'Analyse du visage…' : 'Envoi aux RH…'}</div>}
           </div>
+          {capture.phase === 'sent' && <div className="arrive-result is-ok" role="status"><Icon name="check" size={20} /><div><strong>Arrivée enregistrée à {capture.sentAt ? hhmm(capture.sentAt) : '—'}</strong><span>Elle compte déjà dans votre journée. Les RH vont la valider.</span></div></div>}
           {capture.result && <FaceResultBanner result={capture.result} />}
           {capture.phase === 'capture' && <p className="muted arrive-note">Suivez les consignes sur l’image : la photo part toute seule.</p>}
           {capture.phase === 'result' && error && <Notice tone="danger">{error}</Notice>}
         </div>}
       </Modal>
+      {dialog}
 
       <div className="split">
         <Card title="Cette semaine" meta={week ? `${week.filter((d) => d.status === 'PRESENT' || d.status === 'LATE').length} jours pointés` : undefined}>
