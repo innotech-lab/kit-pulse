@@ -489,3 +489,51 @@ tbody tr:hover { background: var(--surface-2); }
 .arrival .feature-actions .btn { flex: 1; }
 .arrival-zoom { width: 100%; border-radius: 12px; display: block; }
 .punch-cam-live { position: absolute; inset: auto 0 0 0; padding: 6px 8px; background: rgb(22 22 26 / 0.72); color: #fff; font-size: 11px; line-height: 1.3; text-align: center; }
+
+/* ---------- Enregistrement du visage ---------- */
+.enroll-consent { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-4); border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; transition: border-color var(--d-fast) var(--ease), background-color var(--d-fast) var(--ease); }
+.enroll-consent input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.enroll-consent span { display: grid; gap: 2px; }
+.enroll-consent strong { font-weight: 500; }
+.enroll-consent small { color: var(--text-2); }
+.enroll-consent.is-on { border-color: rgb(90 63 209 / 0.4); background: var(--accent-soft); }
+.enroll { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: var(--s-5); align-items: start; transition: opacity var(--d-mid) var(--ease); }
+.enroll.is-locked .enroll-shots { opacity: 0.5; }
+.enroll-stage { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--n-900); }
+.enroll-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.enroll.is-locked .enroll-stage video { filter: blur(6px) brightness(0.6); }
+.enroll-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.enroll-stage.is-flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0.7; animation: enroll-flash 180ms ease-out forwards; }
+@keyframes enroll-flash { to { opacity: 0; } }
+.enroll-cue { position: absolute; top: var(--s-3); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--s-2); max-width: calc(100% - 24px); padding: 6px var(--s-3); border-radius: 999px; background: rgb(22 22 26 / 0.78); color: #fff; font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enroll-cue .mono { color: #b5a3ee; }
+.enroll-cue.is-done svg { color: #7ad3a3; }
+.enroll-msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s-3); padding: var(--s-4); text-align: center; color: #fff; font-size: var(--t-sm); }
+.enroll-msg.is-error { color: #f4c7c3; }
+.enroll-shutter { position: absolute; bottom: var(--s-4); left: 50%; transform: translateX(-50%); width: 64px; height: 64px; border-radius: 50%; border: 3px solid #fff; background: rgb(255 255 255 / 0.18); padding: 5px; cursor: pointer; transition: transform var(--d-fast) var(--ease), opacity var(--d-fast) var(--ease); }
+.enroll-shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
+.enroll-shutter:hover:not(:disabled) { transform: translateX(-50%) scale(1.05); }
+.enroll-shutter:active:not(:disabled) { transform: translateX(-50%) scale(0.94); }
+.enroll-shutter:disabled { opacity: 0.35; cursor: default; }
+.enroll-shutter:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.enroll-shots { list-style: none; margin-bottom: 0; padding: 0; display: grid; gap: var(--s-3); }
+.enroll-shots li { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto; column-gap: var(--s-3); align-items: center; padding: var(--s-2); border: 1px solid var(--line); border-radius: 12px; transition: border-color var(--d-fast) var(--ease), background-color var(--d-fast) var(--ease); }
+.enroll-shots li.is-current { border-color: var(--accent); background: var(--accent-soft); }
+.enroll-thumb { position: relative; grid-row: 1 / 3; width: 64px; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--n-100); display: grid; place-items: center; color: var(--text-3); }
+.enroll-thumb img { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.enroll-retake { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(22 22 26 / 0.7); color: #fff; cursor: pointer; }
+.enroll-label { font-size: var(--t-sm); font-weight: 500; }
+.enroll-shots .tag { justify-self: start; }
+@media (max-width: 760px) {
+  .enroll { grid-template-columns: 1fr; }
+  .enroll-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Tout l'enregistrement tient a l'ecran, sans defilement, meme sur un portable 1366x768. */
+.modal:has(.enroll) .modal-body { overflow: visible; gap: var(--s-3); padding-block: var(--s-3); }
+.modal:has(.enroll) .modal-head { padding-top: var(--s-4); }
+.modal:has(.enroll) .modal-foot { padding-block: var(--s-3); }
+.enroll-consent { padding: var(--s-3); }
+.enroll-stage { width: min(100%, calc((100vh - 300px) * 4 / 3)); justify-self: center; }
+.enroll-shots { gap: var(--s-2); }
+.enroll-shots li { grid-template-columns: 56px 1fr; padding: 6px; }
+.enroll-thumb { width: 56px; }
