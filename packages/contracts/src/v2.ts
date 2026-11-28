@@ -80,7 +80,7 @@ export const FaceStatus = z.object({ enrolled: z.boolean(), enrolledAt: IsoDate.
 export type FaceStatus = z.infer<typeof FaceStatus>;
 
 // ---------- Notifications (lot 6, X) ----------
-export const NotificationKind = z.enum([
+export const NotificationKind = z.enum(['MISSING_OUT', 
   'TASK_ASSIGNED', 'TASK_UPDATED', 'JUSTIFICATION_SUBMITTED', 'JUSTIFICATION_DECIDED', 'ARRIVAL_TO_REVIEW', 'ARRIVAL_REJECTED',
   'DEVICE_USED_BY_OTHER', 'PASSWORD_RESET', 'AGENDA_EVENT_ADDED', 'DEVICE_TO_APPROVE',
 ]);

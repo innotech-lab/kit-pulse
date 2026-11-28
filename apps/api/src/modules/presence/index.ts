@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { FaceCheckInput, WebPunchInput, ArrivalDecisionInput, attestationPayload, ChallengeInput, checkNetwork, Id, ManualPunchInput, PunchInput, RangeForUser, SIMULATED_GATEWAY_MAC, type ArrivalReview, type Punch, type PunchType } from '@kit-pulse/contracts';
 import { audit } from '../../core/audit.ts';
 import { arrivalSignals, faceCheckOnly, webPunch } from './webPunch.ts';
+import { remindMissingOut } from './missingOut.ts';
 import { ROOT, transaction } from '../../../../../db/lib.ts';
 import type { Ctx } from '../../core/context.ts';
 import { badRequest, conflict, HttpError, notFound } from '../../core/errors.ts';
@@ -35,6 +36,7 @@ export default function presenceModule(ctx: Ctx) {
   }
   purgePhotos();
   const purgeTimer = setInterval(purgePhotos, 3_600_000); purgeTimer.unref();
+  const missingTimer = setInterval(() => { try { remindMissingOut(ctx); } catch { /* reessai au prochain tour */ } }, 300_000); missingTimer.unref();
 
   function nextAllowed(userId: number, date: string): PunchType {
     const last = ctx.db.prepare("SELECT type FROM punches WHERE user_id = ? AND work_date = ? AND review_status != 'REJECTED' ORDER BY at DESC, id DESC LIMIT 1").get(userId, date);

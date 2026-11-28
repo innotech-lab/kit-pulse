@@ -5,7 +5,7 @@ import { Button, Empty, Icon, Loading, Modal, Notice, useAutoRefresh, useConfirm
 
 const icons: Record<NotificationKind, IconName> = {
   TASK_ASSIGNED: 'tasks', TASK_UPDATED: 'tasks', JUSTIFICATION_SUBMITTED: 'review', JUSTIFICATION_DECIDED: 'review',
-  ARRIVAL_TO_REVIEW: 'camera', ARRIVAL_REJECTED: 'camera', DEVICE_USED_BY_OTHER: 'monitor', PASSWORD_RESET: 'user',
+  MISSING_OUT: 'clock', ARRIVAL_TO_REVIEW: 'camera', ARRIVAL_REJECTED: 'camera', DEVICE_USED_BY_OTHER: 'monitor', PASSWORD_RESET: 'user',
   AGENDA_EVENT_ADDED: 'calendar', DEVICE_TO_APPROVE: 'monitor',
 };
 function relative(iso: string) {
