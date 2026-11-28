@@ -51,6 +51,7 @@ export const ROUTES: RouteDef[] = [
   r('Claude', 'devices', 'post', '/web/:id/passkey/options', 'ALL', 'V2-L1', 'Options WebAuthn pour lier une passkey'),
   r('Claude', 'devices', 'post', '/web/:id/passkey', 'ALL', 'V2-L1', 'Lier une passkey a l appareil'),
   r('Claude', 'presence', 'post', '/web-punch', 'ALL', 'V2-L2', 'Pointer sans agent (appareil, lieu, photo)'),
+  r('Claude', 'presence', 'post', '/face-check', 'ALL', 'V2-L3', 'Analyser son visage avant d envoyer (rien n est enregistre)'),
   r('Claude', 'presence', 'get', '/reviews/:id/signals', HR, 'V2-L5', 'Indices d une arrivee'),
   r('Claude', 'attendance', 'get', '/site', 'ALL', 'V2-L2', 'Lieu du KiT Hub'),
   r('Claude', 'attendance', 'put', '/site', ADMIN, 'V2-L2', 'Regler le lieu du KiT Hub'),

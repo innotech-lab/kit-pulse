@@ -2,9 +2,9 @@
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { WebPunchInput, ArrivalDecisionInput, attestationPayload, ChallengeInput, checkNetwork, Id, ManualPunchInput, PunchInput, RangeForUser, SIMULATED_GATEWAY_MAC, type ArrivalReview, type Punch, type PunchType } from '@kit-pulse/contracts';
+import { FaceCheckInput, WebPunchInput, ArrivalDecisionInput, attestationPayload, ChallengeInput, checkNetwork, Id, ManualPunchInput, PunchInput, RangeForUser, SIMULATED_GATEWAY_MAC, type ArrivalReview, type Punch, type PunchType } from '@kit-pulse/contracts';
 import { audit } from '../../core/audit.ts';
-import { arrivalSignals, webPunch } from './webPunch.ts';
+import { arrivalSignals, faceCheckOnly, webPunch } from './webPunch.ts';
 import { ROOT, transaction } from '../../../../../db/lib.ts';
 import type { Ctx } from '../../core/context.ts';
 import { badRequest, conflict, HttpError, notFound } from '../../core/errors.ts';
@@ -179,6 +179,10 @@ export default function presenceModule(ctx: Ctx) {
     const p = await webPunch(ctx, user, parse(WebPunchInput, body), req.ip ?? null);
     res.status(201);
     return p;
+  });
+  route('post', '/face-check', async ({ body, user }) => {
+    const input = parse(FaceCheckInput, body);
+    return faceCheckOnly(ctx, user.id, input.photo, input.livenessFrames);
   });
   route('get', '/reviews/:id/signals', ({ params }) => {
     const sig = arrivalSignals(ctx, parse(Id, params.id));

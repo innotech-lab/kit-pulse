@@ -59,6 +59,12 @@ export const ArrivalSignals = z.object({
 });
 export type ArrivalSignals = z.infer<typeof ArrivalSignals>;
 
+/** Analyse du visage avant l'envoi du pointage (la personne voit le resultat). N'enregistre rien. */
+export const FaceCheckInput = z.object({ photo: jpeg, livenessFrames: z.array(jpeg).max(6).default([]) });
+export type FaceCheckInput = z.infer<typeof FaceCheckInput>;
+export const FaceCheckResult = z.object({ verdict: FaceVerdict, score: z.number().nullable() });
+export type FaceCheckResult = z.infer<typeof FaceCheckResult>;
+
 // ---------- Lieu du KiT Hub (lot 2, C) ----------
 export const SiteLocation = z.object({ lat: z.number().min(-90).max(90).nullable(), lng: z.number().min(-180).max(180).nullable(), radiusM: z.number().int().min(20).max(5000) });
 export type SiteLocation = z.infer<typeof SiteLocation>;

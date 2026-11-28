@@ -74,6 +74,11 @@ export async function webPunch(ctx: Ctx, user: User, input: WebPunchInput, ip: s
   return punch;
 }
 
+/** Analyse seule, avant l'envoi : la personne voit si son visage est reconnu. Rien n'est enregistre. */
+export async function faceCheckOnly(ctx: Ctx, userId: number, photo: string, frames: string[]): Promise<{ verdict: FaceVerdict; score: number | null }> {
+  return faceCheck(ctx, userId, jpegBytes(photo), frames.map(jpegBytes));
+}
+
 /** Indices d'une arrivee pour la RH (lot 5). */
 export function arrivalSignals(ctx: Ctx, punchId: number): ArrivalSignals | null {
   const p = ctx.db.prepare(`SELECT p.*, d.label AS device_label, o.full_name AS other_name FROM punches p
