@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Attestation, AttendanceDay, Punch, PunchType } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import { defaultDeviceLabel, proveDevice } from '../../core/device.ts';
+import { useHeadPose, type HeadPose } from '../../ui/headPose.ts';
 import { useSession } from '../../core/session.tsx';
 import type { Feature } from '../../core/feature.ts';
 import { Clock, Button, Card, DayLine, DayScale, Empty, Loading, Notice, Page, Tag, minutesOf, useAutoRefresh } from '../../ui/components.tsx';
@@ -103,7 +104,7 @@ function PunchPage() {
   const [week, setWeek] = useState<AttendanceDay[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState<string | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [done, setDone] = useState<Punch | null>(null);
 
@@ -117,14 +118,27 @@ function PunchPage() {
 
   async function go(type: PunchType) {
     setBusy(true); setError(''); setDone(null);
-    const photo = type === 'IN' ? cam.capture() : null;
-    if (type === 'IN' && !photo) { setError('La photo n’a pas pu être prise. Autorisez la webcam, puis réessayez.'); setBusy(false); return; }
-    // Controle du vivant : quelques images pendant que la personne tourne la tete.
+    let photo: string | null = null;
     const frames: string[] = [];
     if (type === 'IN') {
-      setLive(true);
-      for (let i = 0; i < 4; i++) { await new Promise((res) => setTimeout(res, 500)); const f = cam.capture(320, 0.6); if (f) frames.push(f); }
-      setLive(false);
+      // Sequence guidee : photo de face, tete tournee, retour de face. Repli chronometre si la detection manque.
+      const front = (q: HeadPose) => q.found && q.yaw !== null && Math.abs(q.yaw) < 0.12;
+      const side = (q: HeadPose) => q.found && q.yaw !== null && Math.abs(q.yaw) >= 0.22;
+      const guided = poseRef.current.ready && !poseRef.current.failed;
+      setLive('Regardez la caméra');
+      if (guided && await waitPose(front, 2)) photo = cam.capture();
+      else photo = cam.capture();
+      if (!photo) { setLive(null); setError('La photo n’a pas pu être prise. Autorisez la webcam, puis réessayez.'); setBusy(false); return; }
+      setLive('Tournez légèrement la tête sur le côté');
+      const turned = guided && await waitPose(side, 1);
+      if (turned) {
+        const f1 = cam.capture(320, 0.6); if (f1) frames.push(f1);
+        setLive('Revenez de face');
+        if (await waitPose(front, 1)) { const f2 = cam.capture(320, 0.6); if (f2) frames.push(f2); }
+      } else {
+        for (let i = 0; i < 4; i++) { await new Promise((res) => setTimeout(res, 500)); const f = cam.capture(320, 0.6); if (f) frames.push(f); }
+      }
+      setLive(null);
     }
     try { setDone(await punch(type, setStep, photo, user?.fullName ?? 'moi', frames)); load(); } catch (e) { setError((e as Error).message); setStep(null); } finally { setBusy(false); }
   }
@@ -137,6 +151,15 @@ function PunchPage() {
   const late = firstIn ? minutesOf(firstIn) > 8 * 60 + 10 : false;
   const next = today?.next ?? 'IN';
   const cam = useCamera(!!today && next === 'IN');
+  const pose = useHeadPose(cam.video, cam.state === 'ready' && next === 'IN');
+  const poseRef = useRef(pose);
+  poseRef.current = pose;
+  /** Attend que la tete tienne une position pendant `hold` analyses ; abandonne apres 6 s. */
+  const waitPose = (ok: (q: HeadPose) => boolean, hold: number) => new Promise<boolean>((resolve) => {
+    let n = 0; const until = Date.now() + 6000;
+    const tick = () => { n = ok(poseRef.current) ? n + 1 : 0; if (n >= hold) resolve(true); else if (Date.now() > until) resolve(false); else setTimeout(tick, 200); };
+    tick();
+  });
   const camBlocked = next === 'IN' && cam.state !== 'ready';
   const stepIndex = step ? STEPS.findIndex((s) => s.key === step) : -1;
 
@@ -156,7 +179,7 @@ function PunchPage() {
           <div className="punch-action">
             {next === 'IN' && today && <div className={`punch-cam is-${cam.state}`}>
               <video ref={cam.video} muted playsInline aria-label="Aperçu de la webcam" />
-              {live && <span className="punch-cam-live">Tournez légèrement la tête à gauche, puis à droite</span>}
+              {live && <span className="punch-cam-live">{live}</span>}
               {cam.state !== 'ready' && <span className="punch-cam-msg">{cam.state === 'asking' || cam.state === 'off' ? 'Ouverture de la webcam…' : cam.state === 'missing' ? 'Aucune webcam détectée' : 'Webcam bloquée'}</span>}
             </div>}
             <Button size="lg" icon={next === 'IN' ? 'login' : 'logout'} disabled={busy || !today || camBlocked} onClick={() => { void go(next); }}>

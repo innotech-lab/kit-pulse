@@ -537,3 +537,14 @@ tbody tr:hover { background: var(--surface-2); }
 .enroll-shots { gap: var(--s-2); }
 .enroll-shots li { grid-template-columns: 56px 1fr; padding: 6px; }
 .enroll-thumb { width: 56px; }
+/* Prise automatique : jauge de rotation de la tete */
+.enroll-side { display: grid; gap: var(--s-2); align-content: start; }
+.enroll-auto { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-sm); color: var(--text-2); cursor: pointer; }
+.enroll-auto input { accent-color: var(--accent); margin: 0; }
+.enroll-cue.is-good { background: rgb(29 122 75 / 0.88); }
+.enroll-gauge { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: 46%; height: 8px; border-radius: 4px; background: rgb(255 255 255 / 0.25); }
+.enroll-gauge-zone { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: rgb(122 211 163 / 0.55); }
+.enroll-gauge-zone.is-front { left: 45%; width: 10%; }
+.enroll-gauge-zone.is-side { left: 0; right: 0; background: linear-gradient(90deg, rgb(122 211 163 / 0.55) 0 39%, transparent 39% 61%, rgb(122 211 163 / 0.55) 61%); }
+.enroll-gauge-dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); transition: left 160ms linear, background-color var(--d-fast) var(--ease); }
+.enroll-gauge-dot.is-good { background: #7ad3a3; }

@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { FaceStatus, User } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import { Button, Icon, Modal, Notice, Tag, useConfirm } from '../../ui/components.tsx';
+import { useHeadPose } from '../../ui/headPose.ts';
+
+/** Seuils de la prise automatique : de face |yaw| < 0,1 ; de cote |yaw| >= 0,22 ; tenus pendant N analyses (~200 ms chacune). */
+const FRONT = 0.1, SIDE = 0.22, HOLD_FRONT = 3, HOLD_SIDE = 2;
 
 const SHOTS = [
   { label: 'De face', hint: 'Regardez droit vers la caméra' },
@@ -21,6 +25,9 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
   const [attempt, setAttempt] = useState(0);
   const [flash, setFlash] = useState(false);
   const { confirm, dialog } = useConfirm();
+  const [auto, setAuto] = useState(true);
+  const firstSide = useRef<number | null>(null);
+  const hold = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +46,11 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
   const current = photos.findIndex((p) => p === null);
   const done = photos.filter(Boolean).length;
   const shot = current >= 0 ? SHOTS[current]! : null;
+  const pose = useHeadPose(video, consent && camera === 'ready' && current >= 0 && !busy);
+  /** La photo en cours attend-elle cette position de tete ? Photo 3 = l'autre cote que la photo 2 (independant du miroir). */
+  const wanted = (yaw: number) => current === 0 || current === 3 ? Math.abs(yaw) < FRONT
+    : current === 1 ? Math.abs(yaw) >= SIDE : Math.abs(yaw) >= SIDE && firstSide.current !== null && Math.sign(yaw) !== firstSide.current;
+  const inPosition = pose.found && pose.yaw !== null && current >= 0 && wanted(pose.yaw);
 
   function capture() {
     const v = video.current;
@@ -48,10 +60,19 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
     if (!context) { setError('Capture impossible.'); return; }
     context.drawImage(v, 0, 0, canvas.width, canvas.height);
     const data = canvas.toDataURL('image/jpeg', 0.72);
+    if (current === 1 && pose.yaw !== null) firstSide.current = Math.sign(pose.yaw) || 1;
+    hold.current = 0;
     setPhotos((prev) => prev.map((p, i) => (i === current ? data : p))); setError('');
     setFlash(true); setTimeout(() => setFlash(false), 180);
   }
-  const retake = (i: number) => { setPhotos((prev) => prev.map((p, j) => (j === i ? null : p))); setError(''); };
+  const retake = (i: number) => { if (i <= 1) firstSide.current = null; hold.current = 0; setPhotos((prev) => prev.map((p, j) => (j === i ? null : p))); setError(''); };
+  // Prise automatique : la position doit etre tenue quelques analyses de suite (evite les photos floues en plein mouvement).
+  useEffect(() => {
+    if (!auto || !consent || busy || current < 0) { hold.current = 0; return; }
+    hold.current = inPosition ? hold.current + 1 : 0;
+    if (hold.current >= (current === 0 || current === 3 ? HOLD_FRONT : HOLD_SIDE)) capture();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pose]);
   async function save() {
     setBusy(true); setError('');
     try { const result = await api<FaceStatus>('POST', `/users/${person.id}/face`, { body: { photos: photos.filter(Boolean), consent } }); onChanged(result, 'Visage enregistré'); onClose(); }
@@ -91,7 +112,11 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
             <rect width="400" height="300" fill="rgb(22 22 26 / 0.45)" mask="url(#face-hole)" />
             <ellipse cx="200" cy="146" rx="82" ry="106" fill="none" stroke="white" strokeOpacity="0.85" strokeWidth="2" strokeDasharray="6 6" />
           </svg>
-          {shot && camera === 'ready' && <div className="enroll-cue"><span className="mono">{current + 1}/4</span>{shot.hint}</div>}
+          {shot && camera === 'ready' && <div className={`enroll-cue${inPosition ? ' is-good' : ''}`}><span className="mono">{current + 1}/4</span>{auto && !pose.ready && !pose.failed ? 'Préparation de la détection…' : auto && pose.ready && !pose.found ? 'Placez votre visage dans le cadre' : shot.hint}</div>}
+          {auto && pose.ready && pose.yaw !== null && current >= 0 && <div className="enroll-gauge" aria-hidden="true">
+            <span className={`enroll-gauge-zone ${current === 0 || current === 3 ? 'is-front' : 'is-side'}`} />
+            <span className={`enroll-gauge-dot${inPosition ? ' is-good' : ''}`} style={{ left: `${50 - pose.yaw * 50}%` }} />
+          </div>}
           {done === 4 && <div className="enroll-cue is-done"><Icon name="check" size={16} />Les quatre photos sont prêtes</div>}
           {camera === 'asking' && <div className="enroll-msg">Ouverture de la caméra…</div>}
           {camera === 'error' && <div className="enroll-msg is-error">Caméra indisponible ou accès refusé<Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Réessayer</Button></div>}
@@ -100,6 +125,8 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
             disabled={!consent || camera !== 'ready' || current < 0 || busy} onClick={capture}><span /></button>
         </div>
 
+        <div className="enroll-side">
+        <label className="enroll-auto"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Prise automatique{auto && pose.failed && <small> · indisponible, utilisez le bouton</small>}</label>
         <ol className="enroll-shots">
           {SHOTS.map((s, i) => <li key={s.label} className={`${photos[i] ? 'is-taken' : ''}${i === current ? ' is-current' : ''}`}>
             <div className="enroll-thumb">
@@ -110,6 +137,7 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
             {photos[i] ? <Tag tone="ok">Prise</Tag> : i === current ? <Tag tone="accent">En cours</Tag> : <Tag>À faire</Tag>}
           </li>)}
         </ol>
+        </div>
       </div>
     </Modal>
     {dialog}
