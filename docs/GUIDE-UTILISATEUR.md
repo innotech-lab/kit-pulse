@@ -22,7 +22,7 @@ La liste réelle dépend de TASK-001, la création de TASK-003 et la sauvegarde 
 
 ## Pointage et présences
 
-Le pointage se fait depuis la page **Pointage** avec l’agent KIT-Pulse, un poste approuvé et un réseau autorisé. Suivez les instructions affichées par cette page si l’agent est arrêté, si le poste attend une approbation ou si le réseau est refusé. Cette page et les mécanismes de pointage sont fournis par le ticket WEB-PUNCH-001.
+Le pointage se fait depuis la page **Pointage**, dans le navigateur. À l’arrivée, une fenêtre s’ouvre : la caméra prend une photo guidée, le visage est analysé et le résultat s’affiche avant l’envoi. Votre appareil et votre position au KiT Hub sont aussi vérifiés. Les RH valident chaque arrivée. Le départ se pointe en un clic, après confirmation.
 
 La page **Présences** présente le statut de chaque journée, les heures d’entrée et de sortie, les retards et l’état de justification. « Justifié » et « non justifié » sont indiqués séparément ; une demande en attente ou refusée ne compte pas comme acceptée. Si aucune sortie n’est enregistrée, la page l’indique.
 

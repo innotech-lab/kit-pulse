@@ -14,6 +14,5 @@
 7. Surveillance : `GET /api/health`.
 À régler par Daniel avec le proxy : `trust proxy`, sinon l'IP enregistrée est celle du proxy.
 
-## Poste KIT-HUB
-Node 24 + dossier du projet + `npm ci`, `.env` avec `NODE_ENV=production`, `AGENT_SERVER_URL=https://...`, `AGENT_SIMULATE_NETWORK=false`. Lancer `npm run dev:agent` à l'ouverture de session (Planificateur de tâches), ouvrir `http://127.0.0.1:47820`. Un installateur unique est prévu après le MVP.
-Session Windows partagée : un compte Windows par personne, ou poste déclaré comme borne.
+## Pointage
+Plus d'agent à installer : chacun pointe depuis le navigateur (appareil reconnu, position du KiT Hub, photo et visage). Voir `docs/PLAN-V2-POINTAGE-WEB.md`.

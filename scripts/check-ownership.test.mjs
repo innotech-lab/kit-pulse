@@ -11,5 +11,5 @@ test('chaque zone a la bonne personne', () => {
   assert.equal(ownerOf('apps/web/vite.config.ts'), 'Alain');
 });
 test('un fichier hors zone est signale', () => {
-  assert.deepEqual(outside('Stany', ['apps/agent/src/probe.ts', 'db/lib.ts']), [{ file: 'db/lib.ts', owner: 'Daniel' }]);
+  assert.deepEqual(outside('Stany', ['apps/api/src/modules/presence/index.ts', 'db/lib.ts']), [{ file: 'db/lib.ts', owner: 'Daniel' }]);
 });

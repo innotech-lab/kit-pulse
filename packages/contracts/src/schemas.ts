@@ -26,22 +26,8 @@ export const ResetPasswordInput = z.object({ password: Password });
 export const DirectoryEntry = z.object({ id: Id, badgeId: z.string(), fullName: z.string(), jobTitle: z.string().nullable() });
 export type DirectoryEntry = z.infer<typeof DirectoryEntry>;
 
-// --- Reseau, postes, pointage (Stany)
-export const AddMacInput = z.object({ kind: z.enum(['GATEWAY', 'BSSID']), mac: z.string().max(32), note: z.string().max(200).nullable().default(null) });
-export const EnrollInput = z.object({ publicKey: z.string().min(40).max(400), label: text(80) });
-export const ApproveDeviceInput = z.object({ kind: z.enum(['PERSONAL', 'KIOSK']) });
+// --- Pointage
 export const ChallengeInput = z.object({ type: PunchType });
-export const PunchInput = z.object({
-  attestation: z.object({
-    nonce: z.string().min(20).max(100), deviceKeyId: z.string().min(10).max(100),
-    gatewayMac: z.string().max(32).nullable(), bssid: z.string().max(32).nullable(), ssid: z.string().max(64).nullable(),
-    simulated: z.boolean(), takenAt: IsoDate,
-  }),
-  signature: z.string().min(20).max(300),
-  /** Arrivee : photo prise par la webcam au moment du pointage (data URL JPEG). Ignoree pour une sortie. */
-  photo: z.string().regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).max(400_000).nullable().default(null),
-});
-export type PunchInput = z.infer<typeof PunchInput>;
 export const PunchReviewStatus = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
 export type PunchReviewStatus = z.infer<typeof PunchReviewStatus>;
 export const Punch = z.object({ id: Id, userId: Id, type: PunchType, at: IsoDate, workDate: WorkDate, networkId: Id.nullable(), source: z.enum(['AGENT', 'MANUAL']), simulated: z.boolean(),
@@ -116,9 +102,6 @@ export type BadgeId = z.infer<typeof BadgeId>;
 export type CreateUserInput = z.infer<typeof CreateUserInput>;
 export type UpdateUserInput = z.infer<typeof UpdateUserInput>;
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>;
-export type AddMacInput = z.infer<typeof AddMacInput>;
-export type EnrollInput = z.infer<typeof EnrollInput>;
-export type ApproveDeviceInput = z.infer<typeof ApproveDeviceInput>;
 export type ChallengeInput = z.infer<typeof ChallengeInput>;
 export type ManualPunchInput = z.infer<typeof ManualPunchInput>;
 export type ScheduleDay = z.infer<typeof ScheduleDay>;

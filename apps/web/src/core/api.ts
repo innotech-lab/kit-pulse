@@ -5,7 +5,7 @@ export class ApiError extends Error {
 }
 /** mock : donnees affichees en developpement tant que le backend repond 501. */
 export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, opts: { body?: unknown; mock?: T } = {}): Promise<T> {
-  const url = path.startsWith('/__agent') ? path : `/api${path}`;
+  const url = `/api${path}`;
   let res: Response;
   try {
     res = await fetch(url, {
