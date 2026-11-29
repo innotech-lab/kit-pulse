@@ -22,12 +22,11 @@ const STATUS: Record<Leave['status'], { label: string; color: string; bg: string
 
 /** Motif du KiT Hub : l'arc cyan du logo, repete en ondes, et une trame de points. */
 const SWOOSH = `<svg class="swoosh" viewBox="0 0 600 260" preserveAspectRatio="none" aria-hidden="true">
-  <defs><linearGradient id="kh" x1="0" x2="1"><stop offset="0" stop-color="#1fd3ee"/><stop offset="0.55" stop-color="#6d4af2"/><stop offset="1" stop-color="#3f8ef5"/></linearGradient></defs>
-  <path d="M-20 230 C 120 40, 380 -10, 640 70" fill="none" stroke="url(#kh)" stroke-width="10" stroke-linecap="round"/>
-  <path d="M-20 250 C 140 80, 400 30, 640 105" fill="none" stroke="#1fd3ee" stroke-opacity=".28" stroke-width="3"/>
-  <path d="M-20 262 C 160 115, 420 70, 640 140" fill="none" stroke="#6d4af2" stroke-opacity=".16" stroke-width="2"/>
+  <path d="M-20 230 C 120 40, 380 -10, 640 70" fill="none" stroke="#2aaee8" stroke-width="10" stroke-linecap="round"/>
+  <path d="M-20 250 C 140 80, 400 30, 640 105" fill="none" stroke="#2aaee8" stroke-opacity=".3" stroke-width="3"/>
+  <path d="M-20 262 C 160 115, 420 70, 640 140" fill="none" stroke="#2aaee8" stroke-opacity=".15" stroke-width="2"/>
 </svg>`;
-const DOTS = `<svg class="dots" viewBox="0 0 120 120" aria-hidden="true"><defs><pattern id="d" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#6d4af2" fill-opacity=".22"/></pattern></defs><rect width="120" height="120" fill="url(#d)"/></svg>`;
+const DOTS = `<svg class="dots" viewBox="0 0 120 120" aria-hidden="true"><defs><pattern id="d" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#2aaee8" fill-opacity=".3"/></pattern></defs><rect width="120" height="120" fill="url(#d)"/></svg>`;
 
 export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): string {
   const st = STATUS[l.status];
@@ -50,7 +49,7 @@ export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): str
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html, body { margin: 0; background: #fff; color: #17171c; font: 400 10.5pt/1.55 'Poppins', system-ui, sans-serif; }
   .page { position: relative; width: 210mm; min-height: 297mm; padding: 16mm 18mm 26mm 24mm; overflow: hidden; }
-  .rail { position: absolute; left: 0; top: 0; bottom: 0; width: 6mm; background: linear-gradient(180deg, #1fd3ee 0%, #6d4af2 60%, #3f8ef5 100%); }
+  .rail { position: absolute; left: 0; top: 0; bottom: 0; width: 6mm; background: #2aaee8; }
   .swoosh { position: absolute; right: -10mm; top: -8mm; width: 150mm; height: 62mm; opacity: .9; }
   .dots { position: absolute; left: 10mm; bottom: 16mm; width: 38mm; height: 38mm; }
   header.top { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
@@ -58,7 +57,7 @@ export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): str
   .ref { text-align: right; margin-top: 18mm; font-size: 8.5pt; color: #55556a; }
   .ref strong { display: block; font: 600 9.5pt 'Poppins'; letter-spacing: .04em; color: #17171c; }
   h1 { position: relative; margin: 6mm 0 1mm; font: 600 19pt/1.2 'Poppins'; letter-spacing: -.01em; }
-  h1 span { background: linear-gradient(90deg, #6d4af2, #3f8ef5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 span { color: #2aaee8; }
   .kind { margin: 0 0 6mm; color: #55556a; }
   .facts { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #e4e4ee; border-radius: 3mm; overflow: hidden; margin-bottom: 7mm; }
   .facts div { padding: 3mm 4mm; border-right: 1px solid #e4e4ee; }
@@ -73,7 +72,7 @@ export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): str
   .letter .subject { margin: 0 0 4mm; }
   .letter .body { white-space: pre-wrap; margin: 0; }
   .letter .sign { text-align: right; margin: 6mm 0 0; font-style: italic; }
-  .decision { position: relative; margin-top: 9mm; border-radius: 3mm; padding: 5mm 6mm; background: #f6f5fd; border: 1px solid #e6e1fb; break-inside: avoid; }
+  .decision { position: relative; margin-top: 9mm; border-radius: 3mm; padding: 5mm 6mm; background: #f1f9fe; border: 1px solid #d3ecfa; break-inside: avoid; }
   .decision h2 { margin: 0 0 3mm; font: 600 11pt 'Poppins'; display: flex; justify-content: space-between; align-items: center; }
   .decision dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm 8mm; margin: 0; }
   .decision dl .wide { grid-column: 1 / -1; }
@@ -84,7 +83,7 @@ export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): str
   .visas div { border-top: 1px solid #c9c9d6; padding-top: 2mm; font-size: 8.5pt; color: #55556a; height: 20mm; }
   .muted { color: #6b6b80; margin: 0; }
   footer { position: absolute; left: 24mm; right: 18mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: #7a7a8c; border-top: 1px solid #ececf3; padding-top: 2.5mm; }
-  footer b { color: #6d4af2; font-weight: 600; }
+  footer b { color: #2aaee8; font-weight: 600; }
   @media screen { body { background: #e9e9ef; } .page { margin: 10mm auto; background: #fff; box-shadow: 0 6px 30px rgb(0 0 0 / .12); } }
 </style></head><body>
 <main class="page">
