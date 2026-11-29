@@ -63,6 +63,13 @@ export const ROUTES: RouteDef[] = [
   r('Dancile', 'justifications', 'get', '/me', 'ALL', 'JUS-001', 'Mes justifications'),
   r('Dancile', 'justifications', 'get', '/', HR, 'JUS-002', 'Justifications a traiter'),
   r('Dancile', 'justifications', 'post', '/:id/review', HR, 'JUS-002', 'Accepter ou refuser'),
+  // --- Conges ---
+  r('Claude', 'leaves', 'post', '/', 'ALL', 'LEAVE-001', 'Demander un conge (lettre)'),
+  r('Claude', 'leaves', 'get', '/me', 'ALL', 'LEAVE-001', 'Mes demandes de conge'),
+  r('Claude', 'leaves', 'post', '/:id/withdraw', 'ALL', 'LEAVE-001', 'Retirer sa demande en attente'),
+  r('Claude', 'leaves', 'get', '/', HR, 'LEAVE-002', 'Toutes les demandes de conge'),
+  r('Claude', 'leaves', 'post', '/:id/decision', HR, 'LEAVE-002', 'Accorder ou refuser un conge'),
+  r('Claude', 'leaves', 'post', '/:id/cancel', HR, 'LEAVE-002', 'Annuler un conge accorde (retour anticipe)'),
   r('Beoline', 'tasks', 'get', '/me', 'ALL', 'TASK-001', 'Mes taches'),
   r('Beoline', 'tasks', 'get', '/', DATA, 'TASK-002', 'Taches de toute une equipe'),
   r('Beoline', 'tasks', 'post', '/', 'ALL', 'TASK-003', 'Creer (pour soi, ou attribuer si ADMIN/HR/COORDINATOR)'),

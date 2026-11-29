@@ -105,7 +105,7 @@ function weekBounds() {
 }
 const DAY_TAG: Record<AttendanceDay['status'], { tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'accent'; label: string }> = {
   PRESENT: { tone: 'ok', label: 'Présent' }, LATE: { tone: 'warn', label: 'En retard' }, ABSENT: { tone: 'danger', label: 'Absent' },
-  HOLIDAY: { tone: 'neutral', label: 'Férié' }, OFF: { tone: 'neutral', label: 'Non travaillé' }, PENDING: { tone: 'neutral', label: 'À venir' },
+  HOLIDAY: { tone: 'neutral', label: 'Férié' }, OFF: { tone: 'neutral', label: 'Non travaillé' }, PENDING: { tone: 'neutral', label: 'À venir' }, LEAVE: { tone: 'accent', label: 'En congé' },
 };
 
 function useNow() {

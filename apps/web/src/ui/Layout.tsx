@@ -5,14 +5,17 @@ import { Avatar, Icon, IconButton, type IconName } from './components.tsx';
 import { Notifications } from './Notifications.tsx';
 
 interface Props { user: User; items: { path: string; label: string }[]; active: string; onLogout: () => Promise<void>; children: ReactNode }
-const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin' };
+const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave' };
 const MINE = new Set(['pointage', 'tasks', 'agenda', 'attendance']);
 const ROLE: Record<User['role'], string> = { ADMIN: 'Admin', HR: 'RH', COORDINATOR: 'Coordination', MEMBER: 'Membre' };
 
 export function Layout({ user, items, active, onLogout, children }: Props) {
+  // Conges : « Mon travail » pour l'equipe ; page de gestion (groupe Equipe) pour les RH et l'administration.
+  const manager = user.role === 'ADMIN' || user.role === 'HR';
+  const mine = (path: string) => (MINE.has(path) || (path === 'conges' && !manager)) && !(user.role === 'ADMIN' && path === 'agenda');
   const groups = [
-    { label: 'Mon travail', items: items.filter((i) => MINE.has(i.path) && !(user.role === 'ADMIN' && i.path === 'agenda')) },
-    { label: 'Équipe', items: items.filter((i) => !MINE.has(i.path) || (user.role === 'ADMIN' && i.path === 'agenda')) },
+    { label: 'Mon travail', items: items.filter((i) => mine(i.path)) },
+    { label: 'Équipe', items: items.filter((i) => !mine(i.path)) },
   ].filter((g) => g.items.length);
   return (
     <div className="layout">

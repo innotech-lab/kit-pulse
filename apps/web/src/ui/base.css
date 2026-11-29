@@ -575,3 +575,38 @@ tbody tr:hover { background: var(--surface-2); }
 .field-eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3, #888); cursor: pointer; }
 .field-eye:hover, .field-eye[aria-pressed="true"] { color: var(--accent); }
 .field-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- Conges ---------- */
+.leave-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.leave-list li + li { border-top: 1px solid var(--line); }
+.leave-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; padding: var(--s-3) var(--s-2); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.leave-row:hover { background: var(--n-100); }
+.leave-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.leave-row > svg { color: var(--text-3, #999); flex: none; }
+.leave-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.leave-main small { color: var(--text-2); font-size: var(--t-sm); }
+.leave-form { display: grid; gap: var(--s-4); }
+.leave-fields { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: var(--s-3); align-items: end; }
+.leave-count { grid-column: 1 / -1; margin: 0; font-size: var(--t-sm); }
+@media (max-width: 640px) { .leave-fields { grid-template-columns: 1fr; } }
+.leave-decide { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: var(--s-4); align-items: start; }
+@media (max-width: 760px) { .leave-decide { grid-template-columns: 1fr; } }
+.leave-side { display: grid; gap: var(--s-3); }
+.leave-side h3 { margin: 0; font-size: var(--t-md); }
+.leave-side textarea { width: 100%; min-height: 84px; font: 400 var(--t-md)/1.4 var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ctl); padding: var(--s-2) var(--s-3); resize: vertical; }
+
+/* La lettre : un courrier sobre, papier clair, marge a gauche */
+.letter { display: grid; gap: var(--s-3); padding: var(--s-5, 24px) var(--s-5, 24px) var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04); font-size: var(--t-md); line-height: 1.6; }
+.letter header { display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; color: var(--text-2); font-size: var(--t-sm); }
+.letter header span { display: grid; font-weight: 600; color: var(--text); }
+.letter header small { font-weight: 400; color: var(--text-2); }
+.letter-to { margin: 0; color: var(--text-2); }
+.letter-subject { margin: 0; display: flex; gap: var(--s-2); align-items: baseline; }
+.letter-subject input { flex: 1; min-width: 0; border: 0; border-bottom: 1px dashed var(--line-strong); background: transparent; font: 600 var(--t-md)/1.5 var(--font); color: var(--text); padding: 2px 0; }
+.letter-subject input:focus { outline: none; border-bottom-color: var(--accent); }
+.letter-body { white-space: pre-wrap; margin: 0; }
+textarea.letter-body { width: 100%; min-height: min(24vh, 220px); border: 0; background: transparent; font: inherit; line-height: 1.6; color: var(--text); resize: vertical; padding: 0; }
+textarea.letter-body:focus { outline: none; }
+.letter.is-editing:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.letter-sign { margin: 0; justify-self: end; font-style: italic; color: var(--text); }
+.letter-sign small { font-style: normal; color: var(--text-2); }

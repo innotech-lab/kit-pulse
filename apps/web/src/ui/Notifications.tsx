@@ -7,6 +7,7 @@ const icons: Record<NotificationKind, IconName> = {
   TASK_ASSIGNED: 'tasks', TASK_UPDATED: 'tasks', JUSTIFICATION_SUBMITTED: 'review', JUSTIFICATION_DECIDED: 'review',
   MISSING_OUT: 'clock', ARRIVAL_TO_REVIEW: 'camera', ARRIVAL_REJECTED: 'camera', DEVICE_USED_BY_OTHER: 'monitor', PASSWORD_RESET: 'user',
   AGENDA_EVENT_ADDED: 'calendar', DEVICE_TO_APPROVE: 'monitor',
+  LEAVE_REQUESTED: 'leave', LEAVE_DECIDED: 'leave', LEAVE_CANCELLED: 'leave',
 };
 function relative(iso: string) {
   const elapsed = Math.max(0, Date.now() - new Date(iso).getTime());

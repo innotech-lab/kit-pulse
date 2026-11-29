@@ -85,6 +85,8 @@ export const PersonReport = z.object({
   lateJustified: z.number().int(), lateUnjustified: z.number().int(), absentJustified: z.number().int(), absentUnjustified: z.number().int(),
   tasksPlanned: z.number().int(), tasksDone: z.number().int(), averageProgress: z.number(),
   overtimeMinutes: z.number().int().default(0), overtimeDays: z.number().int().default(0),
+  /** Jours de conge accorde (ni absence ni retard). */
+  leaveDays: z.number().int().default(0),
 });
 export type PersonReport = z.infer<typeof PersonReport>;
 

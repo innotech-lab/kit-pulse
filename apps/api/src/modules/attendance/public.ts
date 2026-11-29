@@ -40,6 +40,9 @@ export function computeDays(ctx: Ctx, userId: number, from: string, to: string):
   const punches = ctx.db.prepare("SELECT type, at, work_date, review_status FROM punches WHERE user_id = ? AND work_date BETWEEN ? AND ? AND review_status != 'REJECTED' ORDER BY at").all(userId, start, to) as { type: 'IN' | 'OUT'; at: string; work_date: string; review_status: string }[];
   const byDay = new Map<string, { type: 'IN' | 'OUT'; at: string; review_status: string }[]>();
   for (const p of punches) { const l = byDay.get(p.work_date) ?? []; l.push(p); byDay.set(p.work_date, l); }
+  // Conges accordes : leurs jours de travail ne sont ni des absences ni des retards.
+  const leaves = ctx.db.prepare("SELECT granted_start AS s, granted_end AS e FROM leaves WHERE user_id = ? AND status = 'APPROVED' AND granted_start <= ? AND granted_end >= ?").all(userId, to, start) as { s: string; e: string }[];
+  const onLeave = (date: string) => leaves.some((l) => l.s <= date && date <= l.e);
   const justs = new Map<string, JustStatus>();
   for (const j of ctx.db.prepare('SELECT work_date, kind, status FROM justifications WHERE user_id = ? AND work_date BETWEEN ? AND ?').all(userId, start, to) as { work_date: string; kind: string; status: JustStatus }[]) {
     justs.set(`${j.work_date}|${j.kind}`, j.status);
@@ -60,6 +63,7 @@ export function computeDays(ctx: Ctx, userId: number, from: string, to: string):
     let minutesLate = 0;
     if (holidays.has(date)) status = 'HOLIDAY';
     else if (!sched) status = firstIn ? 'PRESENT' : 'OFF';
+    else if (onLeave(date)) status = 'LEAVE';
     else if (firstIn) {
       const late = minutes(localParts(new Date(firstIn), tz).time) - minutes(sched.start);
       if (late > sched.grace) { status = 'LATE'; minutesLate = late; } else status = 'PRESENT';

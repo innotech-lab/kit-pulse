@@ -22,6 +22,7 @@ export function personReport(ctx: Ctx, userId: number, fullName: string, from: s
     averageProgress: tasks.length ? Math.round(tasks.reduce((s, t) => s + t.progress, 0) / tasks.length) : 0,
     overtimeMinutes: days.reduce((s, d) => s + d.minutesEarly + d.minutesAfter, 0),
     overtimeDays: count((d) => d.minutesEarly + d.minutesAfter > 0),
+    leaveDays: count((d) => d.status === 'LEAVE'),
   };
 }
 
