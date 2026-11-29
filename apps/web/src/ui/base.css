@@ -612,3 +612,23 @@ textarea.letter-body:focus { outline: none; }
 .letter-sign small { font-style: normal; color: var(--text-2); }
 .leave-hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--t-sm); color: var(--text-2); }
 .leave-hint svg { flex: none; color: var(--accent); }
+
+/* ---------- Nouveautes : carte en haut a droite + compteurs du menu ---------- */
+.peek { position: fixed; top: var(--s-5, 20px); right: var(--s-5, 20px); z-index: 70; display: flex; gap: var(--s-3); align-items: flex-start; width: min(380px, calc(100vw - 32px)); padding: var(--s-4); border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); box-shadow: var(--shadow-pop); animation: peek-in 260ms var(--ease) both; }
+.peek.is-leaving { animation: peek-out 220ms var(--ease) both; }
+@keyframes peek-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes peek-out { to { opacity: 0; transform: translateX(24px); } }
+@media (prefers-reduced-motion: reduce) { .peek, .peek.is-leaving { animation-duration: 1ms; } }
+.peek-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.peek-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.peek-text strong { font-weight: 600; color: var(--text); }
+.peek-text > span { font-size: var(--t-sm); color: var(--text-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.peek-actions { display: flex; gap: var(--s-2); margin-top: var(--s-2); }
+.peek-go, .peek-later { border: 0; border-radius: 8px; padding: 6px 12px; font: 500 var(--t-sm)/1 var(--font); cursor: pointer; }
+.peek-go { background: var(--accent); color: var(--on-accent); }
+.peek-later { background: transparent; color: var(--text-2); }
+.peek-later:hover { background: var(--n-100); }
+.peek-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -4px 0 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+.peek-x:hover { background: var(--n-100); }
+@media (max-width: 760px) { .peek { top: auto; bottom: var(--s-4); left: var(--s-4); right: var(--s-4); width: auto; } }
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 600 11px/20px var(--font); text-align: center; }

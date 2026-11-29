@@ -1,15 +1,23 @@
 // Francis. Coquille : menu groupe (mon travail / equipe), compte en bas.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { User } from '@kit-pulse/contracts';
 import { Avatar, Icon, IconButton, type IconName } from './components.tsx';
 import { Notifications } from './Notifications.tsx';
+import { NotificationPeek } from './NotificationPeek.tsx';
+import { NotificationsProvider, useNotifications } from './notificationsStore.tsx';
 
 interface Props { user: User; items: { path: string; label: string }[]; active: string; onLogout: () => Promise<void>; children: ReactNode }
 const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave' };
 const MINE = new Set(['pointage', 'tasks', 'agenda', 'attendance']);
 const ROLE: Record<User['role'], string> = { ADMIN: 'Admin', HR: 'RH', COORDINATOR: 'Coordination', MEMBER: 'Membre' };
 
-export function Layout({ user, items, active, onLogout, children }: Props) {
+export function Layout(props: Props) {
+  return <NotificationsProvider user={props.user}><Shell {...props} /></NotificationsProvider>;
+}
+
+function Shell({ user, items, active, onLogout, children }: Props) {
+  const { countFor } = useNotifications();
+  const [panel, setPanel] = useState(false);
   // Conges : « Mon travail » pour l'equipe ; page de gestion (groupe Equipe) pour les RH et l'administration.
   const manager = user.role === 'ADMIN' || user.role === 'HR';
   const mine = (path: string) => (MINE.has(path) || (path === 'conges' && !manager)) && !(user.role === 'ADMIN' && path === 'agenda');
@@ -27,6 +35,7 @@ export function Layout({ user, items, active, onLogout, children }: Props) {
             <div className="nav-group">
               {g.items.map((i) => <a key={i.path} className="nav-link" href={`#${i.path}`} aria-current={i.path === active ? 'page' : undefined}>
                 <Icon name={ICONS[i.path] ?? 'dashboard'} size={18} />{i.label}
+                {countFor(i.path) > 0 && <span className="nav-badge" aria-label={`${countFor(i.path)} en attente`}>{countFor(i.path)}</span>}
               </a>)}
             </div>
           </div>)}
@@ -34,11 +43,12 @@ export function Layout({ user, items, active, onLogout, children }: Props) {
         <div className="me">
           <Avatar name={user.fullName} />
           <div className="me-text"><strong>{user.fullName}</strong><span>{user.badgeId} · {ROLE[user.role]}</span></div>
-          <Notifications />
+          <Notifications open={panel} setOpen={setPanel} />
           <IconButton icon="logout" label="Se déconnecter" onClick={() => { void onLogout(); }} />
         </div>
       </aside>
       <main>{children}</main>
+      <NotificationPeek onOpenAll={() => setPanel(true)} />
     </div>
   );
 }

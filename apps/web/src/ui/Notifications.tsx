@@ -1,14 +1,11 @@
-import { useEffect, useState } from 'react';
-import type { Notification, NotificationKind, NotificationList } from '@kit-pulse/contracts';
+import { useState } from 'react';
+import type { Notification } from '@kit-pulse/contracts';
 import { api } from '../core/api.ts';
-import { Button, Empty, Icon, Loading, Modal, Notice, useAutoRefresh, useConfirm, type IconName } from './components.tsx';
+import { Button, Empty, Icon, Loading, Modal, Notice, useConfirm } from './components.tsx';
+import { NOTIFICATION_ICONS } from './NotificationPeek.tsx';
+import { openNotification, useNotifications } from './notificationsStore.tsx';
 
-const icons: Record<NotificationKind, IconName> = {
-  TASK_ASSIGNED: 'tasks', TASK_UPDATED: 'tasks', JUSTIFICATION_SUBMITTED: 'review', JUSTIFICATION_DECIDED: 'review',
-  MISSING_OUT: 'clock', ARRIVAL_TO_REVIEW: 'camera', ARRIVAL_REJECTED: 'camera', DEVICE_USED_BY_OTHER: 'monitor', PASSWORD_RESET: 'user',
-  AGENDA_EVENT_ADDED: 'calendar', DEVICE_TO_APPROVE: 'monitor',
-  LEAVE_REQUESTED: 'leave', LEAVE_DECIDED: 'leave', LEAVE_CANCELLED: 'leave',
-};
+const icons = NOTIFICATION_ICONS;
 function relative(iso: string) {
   const elapsed = Math.max(0, Date.now() - new Date(iso).getTime());
   if (elapsed < 60_000) return "À l’instant";
@@ -17,24 +14,17 @@ function relative(iso: string) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-export function Notifications() {
-  const [data, setData] = useState<NotificationList | null>(null);
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState('');
+export function Notifications({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
+  const { data, error: loadError, refresh } = useNotifications();
+  const [actionError, setError] = useState('');
+  const error = actionError || loadError;
   const [busy, setBusy] = useState(false);
   const { confirm, dialog } = useConfirm();
-  async function refresh() {
-    try { setData(await api<NotificationList>('GET', '/notifications')); setError(''); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
-  }
-  useEffect(() => { void refresh(); }, []);
-  useAutoRefresh(refresh);
   async function openItem(item: Notification) {
     setBusy(true); setError('');
     try {
-      if (!item.readAt) await api('POST', `/notifications/${item.id}/read`);
-      await refresh();
-      if (item.link && /^#[a-z][a-z0-9-]*$/i.test(item.link)) { setOpen(false); location.hash = item.link; }
+      setOpen(false);
+      await openNotification(item, refresh);
     } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); }
   }
   async function readAll() {
