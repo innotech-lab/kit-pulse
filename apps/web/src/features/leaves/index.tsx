@@ -6,6 +6,8 @@ import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
 import { Avatar, Button, Card, Empty, Field, Icon, Loading, Modal, Notice, Page, SelectField, Tag, useAutoRefresh, useConfirm, type Tone } from '../../ui/components.tsx';
+import { hasPlaceholder, letterTemplate } from './letters.ts';
+import { exportLeavePdf } from './pdf.ts';
 
 export const KIND_LABEL: Record<LeaveKind, string> = {
   ANNUAL: 'Congé annuel', SICK: 'Congé maladie', MATERNITY: 'Congé de maternité', PATERNITY: 'Congé de paternité',
@@ -111,7 +113,7 @@ function LeavesPage() {
     {open && (manager && open.userId !== user?.id
       ? <DecisionModal leave={open} onClose={() => setOpen(null)} onDone={done} />
       : <Modal open title={open.subject} meta={`${KIND_LABEL[open.kind]} · ${period(open.startDate, open.endDate)}`} onClose={() => setOpen(null)}
-        footer={open.status === 'PENDING' ? <Button variant="danger" icon="x" onClick={() => void withdraw(open)}>Retirer la demande</Button> : undefined}>
+        footer={<>{manager && <Button variant="secondary" icon="download" className="push-left" onClick={() => exportLeavePdf(open, user?.fullName ?? 'KIT-Pulse')}>Exporter en PDF</Button>}{open.status === 'PENDING' && <Button variant="danger" icon="x" onClick={() => void withdraw(open)}>Retirer la demande</Button>}</>}>
         <Decision leave={open} />
         <Letter leave={open} />
       </Modal>)}
@@ -135,16 +137,21 @@ function RequestModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const [kind, setKind] = useState<LeaveKind>('ANNUAL');
   const [startDate, setStart] = useState(''), [endDate, setEnd] = useState('');
   const [subject, setSubject] = useState(SUBJECT.ANNUAL), [subjectEdited, setSubjectEdited] = useState(false);
-  const [letter, setLetter] = useState('');
+  const [letter, setLetter] = useState(() => letterTemplate('ANNUAL', '', ''));
+  const [letterEdited, setLetterEdited] = useState(false);
+  useEffect(() => { if (!letterEdited) setLetter(letterTemplate(kind, startDate, endDate)); }, [kind, startDate, endDate, letterEdited]);
+  const toFill = hasPlaceholder(letter);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const days = startDate && endDate && startDate <= endDate ? calendarDays(startDate, endDate) : null;
   async function submit(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setError('');
+    e.preventDefault();
+    if (toFill) { setError('Complétez le passage entre crochets [ … ] dans la lettre avant d’envoyer.'); return; }
+    setBusy(true); setError('');
     try { await api('POST', '/leaves', { body: { kind, startDate, endDate, subject, letter } }); onDone(); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
   return <Modal open size="lg" dismissible={false} title="Demander un congé" meta="Votre lettre est envoyée aux RH et à l’administration" onClose={() => { if (!busy) onClose(); }}
-    footer={<><Button variant="secondary" disabled={busy} onClick={onClose}>Annuler</Button><Button type="submit" form="leave-form" icon="check" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer la demande'}</Button></>}>
+    footer={<><Button variant="secondary" disabled={busy} onClick={onClose}>Annuler</Button><Button type="submit" form="leave-form" icon="check" disabled={busy || toFill}>{busy ? 'Envoi…' : 'Envoyer la demande'}</Button></>}>
     {error && <Notice tone="danger">{error}</Notice>}
     <form id="leave-form" className="leave-form" onSubmit={(e) => void submit(e)}>
       <div className="leave-fields">
@@ -159,16 +166,24 @@ function RequestModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
         <header><span>{user?.fullName}<small className="mono">{user?.badgeId}</small></span><time>Le {fr(localToday())}</time></header>
         <p className="letter-to">À l’attention des Ressources humaines, KiT Hub</p>
         <label className="letter-subject"><strong>Objet :</strong><input required minLength={3} maxLength={150} value={subject} onChange={(e) => { setSubject(e.target.value); setSubjectEdited(true); }} aria-label="Objet de la lettre" /></label>
-        <textarea className="letter-body" required minLength={30} maxLength={5000} value={letter} onChange={(e) => setLetter(e.target.value)} aria-label="Votre lettre"
+        <textarea className="letter-body" required minLength={30} maxLength={5000} value={letter} onChange={(e) => { setLetter(e.target.value); setLetterEdited(true); }} aria-label="Votre lettre"
           placeholder={'Madame, Monsieur,\n\nJe sollicite un congé… (motif, organisation de votre travail pendant l’absence, joignabilité)\n\nVeuillez agréer, Madame, Monsieur, mes salutations distinguées.'} />
         <p className="letter-sign">{user?.fullName}<small>{letter.trim().length < 30 ? ` · encore ${30 - letter.trim().length} caractères au moins` : ''}</small></p>
       </div>
+      <p className="leave-hint">
+        {kind === 'OTHER' ? <><Icon name="edit" size={14} /> Écrivez votre lettre : précisez le motif et les dates.</>
+          : toFill ? <><Icon name="alert" size={14} /> Complétez le passage entre crochets, puis envoyez.</>
+          : letterEdited ? <><Icon name="edit" size={14} /> Lettre modifiée. <button type="button" className="link-btn" onClick={() => setLetterEdited(false)}>Revenir au modèle</button></>
+          : <><Icon name="check" size={14} /> Lettre prête : relisez, modifiez si besoin, puis envoyez.</>}
+      </p>
     </form>
   </Modal>;
 }
 
 function DecisionModal({ leave, onClose, onDone }: { leave: Leave; onClose: () => void; onDone: (message: string) => void }) {
   const { confirm, dialog } = useConfirm();
+  const { user } = useSession();
+  const pdf = <Button variant="secondary" icon="download" className="push-left" onClick={() => exportLeavePdf(leave, user?.fullName ?? 'KIT-Pulse')}>Exporter en PDF</Button>;
   const g = granted(leave);
   const [from, setFrom] = useState(g.from), [to, setTo] = useState(g.to);
   const [note, setNote] = useState('');
@@ -191,9 +206,10 @@ function DecisionModal({ leave, onClose, onDone }: { leave: Leave; onClose: () =
   return <Modal open size="lg" dismissible={false} title={`${KIND_LABEL[leave.kind]} · ${leave.fullName}`}
     meta={`Demandé ${period(leave.startDate, leave.endDate)} · reçu le ${fr(leave.createdAt.slice(0, 10))}`} onClose={() => { if (!busy) onClose(); }}
     footer={pending ? <>
+      {pdf}
       <Button variant="danger" icon="x" disabled={busy} onClick={() => void reject()}>Refuser</Button>
       <Button icon="check" disabled={busy || !from || !to || from > to} onClick={() => void act({ status: 'APPROVED', grantedStart: from, grantedEnd: to, note: note.trim() || null }, 'decision', 'Congé accordé, la personne est notifiée')}>{busy ? 'Enregistrement…' : 'Accorder le congé'}</Button>
-    </> : running ? <Button variant="danger" disabled={busy} onClick={() => void cancel()}>{g.from <= localToday() ? 'Arrêter le congé (retour anticipé)' : 'Annuler le congé'}</Button> : undefined}>
+    </> : <>{pdf}{running && <Button variant="danger" disabled={busy} onClick={() => void cancel()}>{g.from <= localToday() ? 'Arrêter le congé (retour anticipé)' : 'Annuler le congé'}</Button>}</>}>
     {error && <Notice tone="danger">{error}</Notice>}
     <div className="leave-decide">
       <Letter leave={leave} />

@@ -605,8 +605,10 @@ tbody tr:hover { background: var(--surface-2); }
 .letter-subject input { flex: 1; min-width: 0; border: 0; border-bottom: 1px dashed var(--line-strong); background: transparent; font: 600 var(--t-md)/1.5 var(--font); color: var(--text); padding: 2px 0; }
 .letter-subject input:focus { outline: none; border-bottom-color: var(--accent); }
 .letter-body { white-space: pre-wrap; margin: 0; }
-textarea.letter-body { width: 100%; min-height: min(24vh, 220px); border: 0; background: transparent; font: inherit; line-height: 1.6; color: var(--text); resize: vertical; padding: 0; }
+textarea.letter-body { width: 100%; field-sizing: content; min-height: 200px; border: 0; background: transparent; font: inherit; line-height: 1.6; color: var(--text); resize: vertical; padding: 0; }
 textarea.letter-body:focus { outline: none; }
 .letter.is-editing:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .letter-sign { margin: 0; justify-self: end; font-style: italic; color: var(--text); }
 .letter-sign small { font-style: normal; color: var(--text-2); }
+.leave-hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--t-sm); color: var(--text-2); }
+.leave-hint svg { flex: none; color: var(--accent); }
