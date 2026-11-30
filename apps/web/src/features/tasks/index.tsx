@@ -28,6 +28,8 @@ function TasksPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [workDate, setWorkDate] = useState(today());
+  const [dueDate, setDueDate] = useState('');
+  const [startTime, setStartTime] = useState(''), [endTime, setEndTime] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('NORMAL');
   const [assigneeId, setAssigneeId] = useState(user?.id ?? 0);
   const [saving, setSaving] = useState(false);
@@ -61,10 +63,11 @@ function TasksPage() {
     const assignedTo = canAssign ? assigneeId : user?.id;
     if (!assignedTo) { setError('Impossible d’identifier la personne à qui attribuer cette tâche.'); setSaving(false); return; }
     if (peopleDemo && user && !canSubmitAssignment(user.id, assignedTo, peopleDemo)) { setError('Les personnes et statuts affichés sont fictifs ; choisissez « Moi » pour éviter toute attribution réelle à un compte de démonstration.'); setSaving(false); return; }
-    const payload = { title, description: description.trim() || null, assigneeId: assignedTo, priority, workDate, dueDate: null };
+    if ((startTime === '') !== (endTime === '') || (startTime && startTime >= endTime)) { setError('Créneau : indiquez une heure de début et une heure de fin (la fin après le début), ou aucune.'); setSaving(false); return; }
+    const payload = { title, description: description.trim() || null, assigneeId: assignedTo, priority, workDate, dueDate: dueDate || null, startTime: startTime || null, endTime: endTime || null };
     try {
       const created = await api<Task>('POST', '/tasks', { body: payload });
-      setTasks((old) => [created, ...old]); setNotice('Tâche ajoutée'); setTitle(''); setDescription(''); setShowCreate(false);
+      setTasks((old) => [created, ...old]); setNotice('Tâche ajoutée, elle apparaît aussi dans l’agenda'); setTitle(''); setDescription(''); setDueDate(''); setStartTime(''); setEndTime(''); setShowCreate(false);
     } catch (e) {
       if (e instanceof ApiError && isDevelopmentNotImplemented(e.status, import.meta.env.DEV)) {
         const created: Task = { id: -Date.now(), ...payload, createdBy: user?.id ?? -1, status: 'TODO', progress: 0 };
@@ -120,9 +123,15 @@ function TasksPage() {
           <Field label="Titre" required maxLength={160} placeholder="Ex. relire le rapport mensuel" value={title} onChange={(e) => setTitle(e.target.value)} />
           <TextArea label="Description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
           <div className="feature-filters">
-            <Field label="Date" type="date" required value={workDate} onChange={(e) => setWorkDate(e.target.value)} />
+            <Field label="Début" type="date" required value={workDate} onChange={(e) => { setWorkDate(e.target.value); if (dueDate && dueDate < e.target.value) setDueDate(e.target.value); }} />
+            <Field label="Échéance" type="date" min={workDate} value={dueDate} onChange={(e) => setDueDate(e.target.value)} hint={dueDate ? undefined : 'Vide : jusqu’à ce qu’elle soit terminée'} />
             <SelectField label="Priorité" value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>{(["LOW", "NORMAL", "HIGH", "URGENT"] as const).map((p) => <option key={p} value={p}>{priorityLabel[p]}</option>)}</SelectField>
           </div>
+          <fieldset className="task-slot"><legend>Créneau dans l’agenda <small>facultatif</small></legend>
+            <Field label="De" type="time" step={300} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+            <Field label="À" type="time" step={300} value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+            <small>{startTime && endTime ? `Placée de ${startTime} à ${endTime} dans l’agenda${dueDate && dueDate !== workDate ? ', chaque jour jusqu’à l’échéance' : ''}` : 'Sans créneau, la tâche s’affiche en haut de la journée dans l’agenda'}</small>
+          </fieldset>
           {canAssign && <label className="field">Pour<select value={assigneeId} onChange={(e) => setAssigneeId(Number(e.target.value))}><option value={user?.id}>Moi</option>{people.filter((p) => p.userId !== user?.id).map((p) => <option key={p.userId} value={p.userId}>{p.fullName} · {availabilityLabel(p.status)}{peopleDemo ? " (démo)" : ""}</option>)}</select><small>{peopleDemo ? "Choix fictifs : l’attribution à une autre personne est désactivée en attendant l’annuaire réel" : "La disponibilité actuelle s’affiche à côté de chaque nom"}</small></label>}
           {error && <Notice tone="danger">{error}</Notice>}
         </form>

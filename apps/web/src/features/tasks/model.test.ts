@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Task } from '@kit-pulse/contracts';
 import { canAssignTasks, canSubmitAssignment, isVisibleTask, statusForProgress } from './model.ts';
 
-const task = (workDate: string, status: Task['status'] = 'TODO'): Task => ({ id: 1, title: 'x'.repeat(1600), description: null, assigneeId: 1, createdBy: 1, priority: 'NORMAL', status, progress: 0, workDate, dueDate: null });
+const task = (workDate: string, status: Task['status'] = 'TODO'): Task => ({ id: 1, title: 'x'.repeat(1600), description: null, assigneeId: 1, createdBy: 1, priority: 'NORMAL', status, progress: 0, workDate, dueDate: null, startTime: null, endTime: null });
 test('tâches : liste vide, tâches en retard non terminées et liste de 50', () => {
   assert.equal([].filter((t) => isVisibleTask(t, '2026-11-26')).length, 0);
   assert.equal(isVisibleTask(task('2026-11-25'), '2026-11-26'), true);

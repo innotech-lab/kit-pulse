@@ -1,10 +1,18 @@
-﻿// Alain. Agenda (WEB-AGD-001) : semaine sur un ecran, clic sur un creneau = creation pre-remplie, edition en superposition.
+// Alain. Agenda (WEB-AGD-001) : semaine sur un ecran, clic sur un creneau = creation pre-remplie, edition en superposition.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { AgendaEvent, DirectoryEntry, EventKind } from '@kit-pulse/contracts';
+import type { AgendaEvent, AgendaTask, DirectoryEntry, EventKind, TaskStatus } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
-import { Button, Field, IconButton, Modal, Notice, Page, SelectField, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
+import { Button, Field, Icon, IconButton, Modal, Notice, Page, SelectField, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
+
+const TASK_STATUS: Record<TaskStatus, string> = { TODO: 'À faire', DOING: 'En cours', BLOCKED: 'Bloquée', DONE: 'Terminée', CANCELLED: 'Annulée' };
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const frDay = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' });
+/** Une tache est-elle affichee ce jour-la (du debut jusqu'a l'echeance ou jusqu'a ce qu'elle soit terminee) ? */
+const onDay = (t: AgendaTask, day: string) => t.workDate <= day && day <= t.until;
+/** Avec un creneau : le jour prevu (ou chaque jour jusqu'a l'echeance), pas tous les jours. */
+const slotOnDay = (t: AgendaTask, day: string) => t.workDate <= day && day <= (t.dueDate ?? t.workDate);
 
 const START = 7 * 60, END = 18 * 60, SPAN = END - START;
 const KINDS: Record<EventKind, string> = { MEETING: 'Réunion', FIELD: 'Terrain', FOCUS: 'Travail concentré', OTHER: 'Autre' };
@@ -35,6 +43,8 @@ function AgendaPage() {
   const [person, setPerson] = useState('');
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [events, setEvents] = useState<AgendaEvent[] | null>(null);
+  const [tasks, setTasks] = useState<AgendaTask[]>([]);
+  const [task, setTask] = useState<AgendaTask | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<AgendaEvent | null>(null);
@@ -49,6 +59,7 @@ function AgendaPage() {
 
   const load = useCallback(() => {
     setError('');
+    api<AgendaTask[]>('GET', `/agenda/tasks?from=${from}&to=${to}${person ? `&userId=${person}` : ''}`).then(setTasks).catch(() => setTasks([]));
     return api<AgendaEvent[]>('GET', `/agenda${person ? '' : '/me'}?from=${from}&to=${to}${person ? `&userId=${person}` : ''}`)
       .then(setEvents).catch((e: Error) => { setEvents([]); setError(e.message); });
   }, [from, to, person]);
@@ -106,6 +117,15 @@ function AgendaPage() {
           <span>{d.toLocaleDateString('fr', { weekday: 'short' }).replace('.', '')}</span><strong>{d.getDate()}</strong>
         </div>)}
       </div>
+      <div className="cal-tasks">
+        <span className="cal-tasks-label">Tâches</span>
+        {days.map((d) => { const key = dateKey(d); const list = tasks.filter((t) => !t.startTime && onDay(t, key)); return <div key={key} className={`cal-tasks-day${key === today ? ' is-today' : ''}`}>
+          {list.slice(0, 3).map((t) => <button key={t.id} type="button" className={`cal-task is-${t.status.toLowerCase()}${t.late ? ' is-late' : ''}`} onClick={() => setTask(t)} title={t.title}>
+            <Icon name={t.status === 'DONE' ? 'check' : 'tasks'} size={12} /><span>{t.title}</span>{t.openEnded && key === t.until && <em aria-label="sans échéance">→</em>}
+          </button>)}
+          {list.length > 3 && <button type="button" className="cal-task-more" onClick={() => setTask(list[3]!)}>+{list.length - 3} autre{list.length > 4 ? 's' : ''}</button>}
+        </div>; })}
+      </div>
       <div className="cal-body">
         <div className="cal-hours">{hours.map((h) => <span key={h} style={{ top: `${((h - START) / SPAN) * 100}%` }}>{hm(h)}</span>)}</div>
         {days.map((d) => { const key = dateKey(d); const mine = (events ?? []).filter((e) => local(e.startsAt).date === key); return <div key={key} className={`cal-col${key === today ? ' is-today' : ''}`}>
@@ -113,10 +133,13 @@ function AgendaPage() {
           {mine.map((e) => { const s = Math.max(START, minOf(new Date(e.startsAt))); const en = Math.min(END, local(e.endsAt).date === key ? minOf(new Date(e.endsAt)) : END); if (en <= s) return null; const short = en - s < 45; return <button key={e.id} type="button" className={`cal-event kind-${e.kind.toLowerCase()}${short ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => openEvent(e)}>
             <strong>{e.title}</strong><span className="mono">{hm(s)}–{hm(en)}{e.location ? ` · ${e.location}` : ''}</span>
           </button>; })}
+          {tasks.filter((t) => t.startTime && t.endTime && slotOnDay(t, key)).map((t) => { const s = Math.max(START, toMin(t.startTime!)); const en = Math.min(END, toMin(t.endTime!)); if (en <= s) return null; return <button key={`t${t.id}`} type="button" className={`cal-event kind-task is-${t.status.toLowerCase()}${en - s < 45 ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => setTask(t)}>
+            <strong><Icon name={t.status === 'DONE' ? 'check' : 'tasks'} size={12} /> {t.title}</strong><span className="mono">{t.startTime}–{t.endTime} · {t.progress} %</span>
+          </button>; })}
           {key === today && nowMin >= START && nowMin <= END && <span className="cal-now" style={{ top: `${((nowMin - START) / SPAN) * 100}%` }} />}
         </div>; })}
       </div>
-      <p className="cal-hint">{events === null ? 'Chargement de la semaine…' : events.length === 0 ? 'Aucun événement cette semaine · cliquez sur un créneau pour en ajouter un' : 'Cliquez sur un créneau libre pour ajouter un événement, sur un événement pour le modifier'}</p>
+      <p className="cal-hint">{events === null ? 'Chargement de la semaine…' : 'Les tâches de « Mes tâches » s’affichent automatiquement : en haut si elles n’ont pas de créneau, dans la grille sinon · cliquez sur un créneau libre pour ajouter un événement'}</p>
     </section>
 
     <Modal open={!!form} dismissible={false} onClose={close} title={editing ? 'Modifier l’événement' : 'Nouvel événement'}
@@ -139,6 +162,19 @@ function AgendaPage() {
         <Field label="Lieu" hint="Facultatif" maxLength={160} placeholder="Ex. salle 2, terrain Kinindo" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
         {error && <Notice tone="danger">{error}</Notice>}
       </form>}
+    </Modal>
+    <Modal open={!!task} title={task?.title ?? ''} meta={task ? `Tâche · ${TASK_STATUS[task.status]} · ${task.progress} %` : undefined} onClose={() => setTask(null)}
+      footer={task && !person ? <Button icon="tasks" onClick={() => { setTask(null); location.hash = 'tasks'; }}>Ouvrir dans Mes tâches</Button> : undefined}>
+      {task && <div className="task-sheet">
+        <div className="task-progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={task.progress}><span style={{ width: `${task.progress}%` }} /></div>
+        <dl>
+          <div><dt>Début</dt><dd>{frDay(task.workDate)}</dd></div>
+          <div><dt>Échéance</dt><dd>{task.dueDate ? frDay(task.dueDate) : 'Aucune : jusqu’à ce qu’elle soit terminée'}</dd></div>
+          <div><dt>Créneau</dt><dd>{task.startTime ? `${task.startTime} – ${task.endTime}` : 'Sans horaire précis'}</dd></div>
+          <div><dt>État</dt><dd><Tag tone={task.status === 'DONE' ? 'ok' : task.late ? 'danger' : task.status === 'DOING' ? 'accent' : task.status === 'BLOCKED' ? 'warn' : 'neutral'}>{task.late ? 'En retard' : TASK_STATUS[task.status]}</Tag></dd></div>
+        </dl>
+        <small className="muted">{person ? 'Tâche de la personne, telle qu’elle la suit dans « Mes tâches ».' : 'La progression se met à jour dans « Mes tâches ».'}</small>
+      </div>}
     </Modal>
     {dialog}
   </Page>;

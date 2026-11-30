@@ -8,7 +8,7 @@ import { notify } from '../../core/notify.ts';
 function task(row: Record<string, unknown>) {
   return Task.parse({ id: row.id, title: row.title, description: row.description, assigneeId: row.assignee_id,
     createdBy: row.created_by, priority: row.priority, status: row.status, progress: row.progress,
-    workDate: row.work_date, dueDate: row.due_date });
+    workDate: row.work_date, dueDate: row.due_date, startTime: row.start_time ?? null, endTime: row.end_time ?? null });
 }
 
 export default function tasksModule(ctx: Ctx) {
@@ -36,8 +36,8 @@ export default function tasksModule(ctx: Ctx) {
     if (user.role === 'MEMBER' && input.assigneeId !== user.id) throw forbidden();
     active(input.assigneeId);
     const now = ctx.now().toISOString();
-    const result = ctx.db.prepare('INSERT INTO tasks (title, description, assignee_id, created_by, priority, work_date, due_date, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(input.title, input.description, input.assigneeId, user.id, input.priority, input.workDate, input.dueDate, now, now);
+    const result = ctx.db.prepare('INSERT INTO tasks (title, description, assignee_id, created_by, priority, work_date, due_date, start_time, end_time, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(input.title, input.description, input.assigneeId, user.id, input.priority, input.workDate, input.dueDate, input.startTime, input.endTime, now, now);
     const id = Number(result.lastInsertRowid);
     audit(ctx, user.id, 'TASK_CREATE', 'task', id);
     if (input.assigneeId !== user.id) notify(ctx, [input.assigneeId], { kind: 'TASK_ASSIGNED', title: 'Une tâche vous a été attribuée', body: `${user.fullName} : ${input.title}`, link: '#tasks' });
@@ -48,8 +48,10 @@ export default function tasksModule(ctx: Ctx) {
     if (user.role === 'MEMBER' && (old.assigneeId !== user.id || (input.assigneeId !== undefined && input.assigneeId !== user.id))) throw forbidden();
     if (input.assigneeId !== undefined) active(input.assigneeId);
     const next = { ...old, ...input };
-    ctx.db.prepare('UPDATE tasks SET title = ?, description = ?, assignee_id = ?, priority = ?, work_date = ?, due_date = ?, updated_at = ? WHERE id = ?')
-      .run(next.title, next.description, next.assigneeId, next.priority, next.workDate, next.dueDate, ctx.now().toISOString(), id);
+    if ((next.startTime === null) !== (next.endTime === null) || (next.startTime && next.endTime && next.startTime >= next.endTime)) throw badRequest('INVALID_SLOT', 'Indiquez l’heure de début et de fin (la fin après le début), ou aucune.');
+    if (next.dueDate && next.dueDate < next.workDate) throw badRequest('INVALID_DUE', 'L’échéance doit suivre la date de début.');
+    ctx.db.prepare('UPDATE tasks SET title = ?, description = ?, assignee_id = ?, priority = ?, work_date = ?, due_date = ?, start_time = ?, end_time = ?, updated_at = ? WHERE id = ?')
+      .run(next.title, next.description, next.assigneeId, next.priority, next.workDate, next.dueDate, next.startTime, next.endTime, ctx.now().toISOString(), id);
     audit(ctx, user.id, 'TASK_UPDATE', 'task', id);
     if (next.assigneeId !== user.id && Object.keys(input).length) notify(ctx, [next.assigneeId], { kind: next.assigneeId !== old.assigneeId ? 'TASK_ASSIGNED' : 'TASK_UPDATED', title: next.assigneeId !== old.assigneeId ? 'Une tâche vous a été attribuée' : 'Une tâche a été modifiée', body: `${user.fullName} : ${next.title}`, link: '#tasks' });
     return get(id);

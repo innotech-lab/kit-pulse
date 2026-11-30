@@ -64,10 +64,16 @@ export const Justification = z.object({ id: Id, userId: Id, workDate: WorkDate, 
 export const Task = z.object({
   id: Id, title: z.string(), description: z.string().nullable(), assigneeId: Id, createdBy: Id,
   priority: TaskPriority, status: TaskStatus, progress: z.number().int().min(0).max(100), workDate: WorkDate, dueDate: WorkDate.nullable(),
+  /** Creneau dans l'agenda (heure locale), facultatif. */
+  startTime: z.string().nullable().default(null), endTime: z.string().nullable().default(null),
 });
 export type Task = z.infer<typeof Task>;
-export const CreateTaskInput = z.object({ title: text(160), description: z.string().max(2000).nullable().default(null), assigneeId: Id, priority: TaskPriority.default('NORMAL'), workDate: WorkDate, dueDate: WorkDate.nullable().default(null) });
-export const UpdateTaskInput = z.object({ title: text(160), description: z.string().max(2000).nullable(), assigneeId: Id, priority: TaskPriority, workDate: WorkDate, dueDate: WorkDate.nullable() }).partial();
+const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue : HH:MM');
+const slotOk = (v: { startTime?: string | null; endTime?: string | null }) => (v.startTime == null) === (v.endTime == null) && (v.startTime == null || v.startTime < v.endTime!);
+const dueOk = (v: { workDate?: string; dueDate?: string | null }) => !v.workDate || !v.dueDate || v.dueDate >= v.workDate;
+export const CreateTaskInput = z.object({ title: text(160), description: z.string().max(2000).nullable().default(null), assigneeId: Id, priority: TaskPriority.default('NORMAL'), workDate: WorkDate, dueDate: WorkDate.nullable().default(null), startTime: Hhmm.nullable().default(null), endTime: Hhmm.nullable().default(null) })
+  .refine(slotOk, { message: 'Indiquez l’heure de début et de fin (la fin apres le debut), ou aucune.', path: ['endTime'] }).refine(dueOk, { message: 'L’échéance doit suivre la date de début.', path: ['dueDate'] });
+export const UpdateTaskInput = z.object({ title: text(160), description: z.string().max(2000).nullable(), assigneeId: Id, priority: TaskPriority, workDate: WorkDate, dueDate: WorkDate.nullable(), startTime: Hhmm.nullable(), endTime: Hhmm.nullable() }).partial();
 export const ProgressInput = z.object({ progress: z.number().int().min(0).max(100), status: TaskStatus, note: z.string().max(500).nullable().default(null) });
 export const Availability = z.object({ userId: Id, fullName: z.string(), status: AvailabilityStatus, note: z.string().nullable(), until: IsoDate.nullable() });
 export type Availability = z.infer<typeof Availability>;

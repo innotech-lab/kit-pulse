@@ -1,7 +1,8 @@
 // Daniel. Bilans (REP-001, REP-002), calcules via attendance/public.ts.
-import { Id, Range, type PersonReport } from '@kit-pulse/contracts';
+import { Id, Range, RangeForUser, type PersonReport } from '@kit-pulse/contracts';
+import { activityReport } from './activity.ts';
 import type { Ctx } from '../../core/context.ts';
-import { notFound } from '../../core/errors.ts';
+import { badRequest, forbidden, notFound } from '../../core/errors.ts';
 import { createModule, parse } from '../../core/module.ts';
 import { computeDays } from '../attendance/public.ts';
 
@@ -31,6 +32,13 @@ export default function reportsModule(ctx: Ctx) {
   route('get', '/me', ({ user, query }) => {
     const r = parse(Range, query);
     return personReport(ctx, user.id, user.fullName, r.from, r.to);
+  });
+  // Recap d'activite : le sien ; celui d'une autre personne pour les RH et l'administration. Au plus 3 mois.
+  route('get', '/activity', ({ user, query }) => {
+    const r = parse(RangeForUser, query), who = r.userId ?? user.id;
+    if (who !== user.id && user.role !== 'ADMIN' && user.role !== 'HR') throw forbidden('Seuls les RH et l’administration consultent le récap d’une autre personne.');
+    if (r.from > r.to || Date.parse(r.to) - Date.parse(r.from) > 93 * 86_400_000) throw badRequest('INVALID_RANGE', 'Période invalide (3 mois au plus).');
+    return activityReport(ctx, who, r.from, r.to);
   });
   route('get', '/team', ({ query }) => {
     const r = parse(Range, query);

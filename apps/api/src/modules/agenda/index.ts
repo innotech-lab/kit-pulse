@@ -1,4 +1,5 @@
 import { AgendaEvent, AgendaInput, AgendaUpdateInput, Id, Range, RangeForUser } from '@kit-pulse/contracts';
+import { tasksForAgenda } from './tasks.ts';
 import { audit } from '../../core/audit.ts';
 import type { Ctx } from '../../core/context.ts';
 import { badRequest, forbidden, notFound } from '../../core/errors.ts';
@@ -26,6 +27,14 @@ export default function agendaModule(ctx: Ctx) {
       .all(to, from, userId ?? null, userId ?? null).map(event);
   };
   route('get', '/me', ({ query, user }) => { const { from, to } = parse(Range, query); return list(from, to, user.id); });
+  // Taches affichees dans l'agenda : les siennes ; celles d'une autre personne pour RH, admin et coordination.
+  route('get', '/tasks', ({ query, user }) => {
+    const { from, to, userId } = parse(RangeForUser, query);
+    const who = userId ?? user.id;
+    if (who !== user.id && user.role === 'MEMBER') throw forbidden();
+    if (from > to) throw badRequest('INVALID_INPUT', 'from doit preceder to.');
+    return tasksForAgenda(ctx, who, from, to);
+  });
   route('get', '/', ({ query }) => { const { from, to, userId } = parse(RangeForUser, query); return list(from, to, userId); });
   route('post', '/', ({ user, body }) => {
     const input = parse(AgendaInput, body), userId = input.userId ?? user.id;

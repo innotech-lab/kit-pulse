@@ -7,8 +7,10 @@ import { NotificationPeek } from './NotificationPeek.tsx';
 import { NotificationsProvider, useNotifications } from './notificationsStore.tsx';
 
 interface Props { user: User; items: { path: string; label: string }[]; active: string; onLogout: () => Promise<void>; children: ReactNode }
-const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave' };
+const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave', recap: 'attendance' };
 const MINE = new Set(['pointage', 'tasks', 'agenda', 'attendance']);
+/** Pages personnelles pour l'equipe, de suivi (groupe Equipe) pour les RH et l'administration. */
+const MINE_UNLESS_MANAGER = new Set(['conges', 'recap']);
 const ROLE: Record<User['role'], string> = { ADMIN: 'Admin', HR: 'RH', COORDINATOR: 'Coordination', MEMBER: 'Membre' };
 
 export function Layout(props: Props) {
@@ -20,7 +22,7 @@ function Shell({ user, items, active, onLogout, children }: Props) {
   const [panel, setPanel] = useState(false);
   // Conges : « Mon travail » pour l'equipe ; page de gestion (groupe Equipe) pour les RH et l'administration.
   const manager = user.role === 'ADMIN' || user.role === 'HR';
-  const mine = (path: string) => (MINE.has(path) || (path === 'conges' && !manager)) && !(user.role === 'ADMIN' && path === 'agenda');
+  const mine = (path: string) => (MINE.has(path) || (MINE_UNLESS_MANAGER.has(path) && !manager)) && !(user.role === 'ADMIN' && path === 'agenda');
   const groups = [
     { label: 'Mon travail', items: items.filter((i) => mine(i.path)) },
     { label: 'Équipe', items: items.filter((i) => !mine(i.path)) },

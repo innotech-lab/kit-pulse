@@ -3,3 +3,4 @@ export * from './schemas.ts';
 export * from './routes.ts';
 export * from './v2.ts';
 export * from './leaves.ts';
+export * from './activity.ts';
