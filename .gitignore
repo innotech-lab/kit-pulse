@@ -1,5 +1,7 @@
 node_modules/
 dist/
+/apps/mobile/dist/
+/apps/mobile/.expo/
 *.log
 .env
 .env.*

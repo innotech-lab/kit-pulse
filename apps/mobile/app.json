@@ -11,13 +11,13 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Autorisez la cam?ra pour prendre votre photo de pointage."
+          "cameraPermission": "Autorisez la caméra pour prendre votre photo de pointage."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Autorisez la position pour v?rifier votre pr?sence au KiT Hub."
+          "locationWhenInUsePermission": "Autorisez la position pour vérifier votre présence au KiT Hub."
         }
       ],
       "expo-secure-store"

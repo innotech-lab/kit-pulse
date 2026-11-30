@@ -4,11 +4,11 @@
     "strict": true,
     "allowImportingTsExtensions": true
   },
-  "exclude": ["tests"],
+  "exclude": [
+    "tests"
+  ],
   "include": [
     "**/*.ts",
-    "**/*.tsx",
-    ".expo/types/**/*.ts",
-    "expo-env.d.ts"
+    "**/*.tsx"
   ]
 }
