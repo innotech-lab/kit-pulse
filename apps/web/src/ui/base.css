@@ -632,6 +632,7 @@ textarea.letter-body:focus { outline: none; }
 .peek-x:hover { background: var(--n-100); }
 @media (max-width: 760px) { .peek { top: auto; bottom: var(--s-4); left: var(--s-4); right: var(--s-4); width: auto; } }
 .nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 600 11px/20px var(--font); text-align: center; }
+.tab-badge { margin-left: 6px; display: inline-block; min-width: 18px; height: 18px; line-height: 18px; vertical-align: 1px; }
 
 /* ---------- Taches dans l'agenda ---------- */
 .cal { grid-template-rows: auto auto 1fr auto; }

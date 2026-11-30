@@ -25,7 +25,7 @@ export default function devicesModule(ctx: Ctx) {
       .run(keyId, input.publicKey, user.id, input.label, input.fingerprint, status, ctx.now().toISOString());
     const id = Number(r.lastInsertRowid);
     audit(ctx, user.id, 'WEB_DEVICE_REGISTER', 'web_device', id, { label: input.label, status });
-    if (status === 'PENDING') notifyRoles(ctx, ['ADMIN'], { kind: 'DEVICE_TO_APPROVE', title: `Nouvel appareil à approuver : ${input.label}`, body: `Enregistré par ${user.fullName}`, link: '#admin' }, user.id);
+    if (status === 'PENDING') notifyRoles(ctx, ['ADMIN'], { kind: 'DEVICE_TO_APPROVE', title: `Nouvel appareil à approuver : ${input.label}`, body: `Enregistré par ${user.fullName}`, link: '#admin/devices' }, user.id);
     return { id, keyId, status, mine: true };
   });
   route('get', '/web', () => (ctx.db.prepare(`${DEVICE_SELECT} ORDER BY CASE d.status WHEN 'PENDING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END, d.created_at DESC`).all() as Record<string, unknown>[]).map(toWebDevice));

@@ -1,7 +1,7 @@
 // Notifications partagees par la coquille : la cloche, la carte qui apparait a l'arrivee d'une nouveaute,
 // les compteurs du menu et le nombre dans l'onglet du navigateur.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ArrivalReview, Justification, Leave, Notification, NotificationList, User } from '@kit-pulse/contracts';
+import type { ArrivalReview, Justification, Leave, Notification, NotificationList, User, WebDevice } from '@kit-pulse/contracts';
 import { api } from '../core/api.ts';
 import { useAutoRefresh } from './components.tsx';
 
@@ -43,15 +43,18 @@ export function NotificationsProvider({ user, children }: { user: User; children
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
     if (manager) {
-      const [arrivals, leaves, justifs] = await Promise.all([
+      const [arrivals, leaves, justifs, devices] = await Promise.all([
         api<ArrivalReview[]>('GET', '/presence/reviews').catch(() => null),
         api<Leave[]>('GET', '/leaves').catch(() => null),
         api<Justification[]>('GET', '/justifications').catch(() => null),
+        user.role === 'ADMIN' ? api<WebDevice[]>('GET', '/devices/web').catch(() => null) : Promise.resolve(null),
       ]);
+      const devicesPending = devices?.filter((d) => d.status === 'PENDING').length ?? 0;
       setPending({
         arrivees: arrivals?.filter((a) => a.reviewStatus === 'PENDING' && a.userId !== user.id).length ?? 0,
         conges: leaves?.filter((l) => l.status === 'PENDING' && l.userId !== user.id).length ?? 0,
         reviews: justifs?.filter((j) => j.status === 'PENDING' && j.userId !== user.id).length ?? 0,
+        ...(user.role === 'ADMIN' ? { 'admin/devices': devicesPending } : {}),
       });
     }
   }, [manager, user.id]);
@@ -66,8 +69,10 @@ export function NotificationsProvider({ user, children }: { user: User; children
   useEffect(() => () => { document.title = 'KIT-Pulse'; }, []);
 
   const countFor = useCallback((path: string) => {
-    if (path in pending) return pending[path]!;
-    return data?.items.filter((n) => !n.readAt && n.link === `#${path}`).length ?? 0;
+    // Une page compte aussi ce qui attend dans ses onglets (« admin » = « admin/devices » + ...).
+    const own = (p: string) => p in pending ? pending[p]! : data?.items.filter((n) => !n.readAt && n.link === `#${p}`).length ?? 0;
+    const tabs = new Set([...Object.keys(pending), ...(data?.items.filter((n) => !n.readAt).map((n) => n.link?.slice(1) ?? '') ?? [])].filter((k) => k.startsWith(`${path}/`)));
+    return own(path) + [...tabs].reduce((s, t) => s + own(t), 0);
   }, [pending, data]);
 
   return <Ctx.Provider value={{ data, error, refresh, fresh, dismissFresh: () => setFresh([]), countFor }}>{children}</Ctx.Provider>;
@@ -77,5 +82,5 @@ export function NotificationsProvider({ user, children }: { user: User; children
 export async function openNotification(item: Notification, refresh: () => Promise<void>) {
   if (!item.readAt) await api('POST', `/notifications/${item.id}/read`);
   await refresh();
-  if (item.link && /^#[a-z][a-z0-9-]*$/i.test(item.link)) location.hash = item.link;
+  if (item.link && /^#[a-z][a-z0-9-]*(\/[a-z][a-z0-9-]*)?$/i.test(item.link)) location.hash = item.link;
 }

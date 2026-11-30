@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { WebDevice, WebDeviceDetail } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
+import { useNotifications } from '../../ui/notificationsStore.tsx';
 import { Button, Card, Empty, Loading, Modal, Notice, Tag, useAutoRefresh, useConfirm } from '../../ui/components.tsx';
 
 const label: Record<WebDevice['status'], string> = { PENDING: 'En attente', APPROVED: 'Approuvé', REVOKED: 'Révoqué' };
@@ -13,6 +14,7 @@ export function WebDevices() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState<number | null>(null);
   const { confirm, dialog } = useConfirm();
+  const notifications = useNotifications();
   async function refresh() {
     try { setItems(await api<WebDevice[]>('GET', '/devices/web')); setError(''); }
     catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
@@ -27,7 +29,7 @@ export function WebDevices() {
   async function change(device: WebDevice, action: 'approve' | 'revoke') {
     if (action === 'revoke' && !(await confirm({ title: 'Révoquer cet appareil ?', message: `L’appareil ${device.label} de ${device.ownerName} sera révoqué.`, confirmLabel: 'Révoquer', danger: true }))) return;
     setBusy(device.id); setError(''); setNotice('');
-    try { await api('POST', `/devices/web/${device.id}/${action}`); setNotice(action === 'approve' ? 'Appareil approuvé' : 'Appareil révoqué'); await refresh(); }
+    try { await api('POST', `/devices/web/${device.id}/${action}`); setNotice(action === 'approve' ? 'Appareil approuvé' : 'Appareil révoqué'); await refresh(); void notifications.refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(null); }
   }
   return <>
