@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type TextInputProps } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const light = { bg: '#f5f8fa', surface: '#ffffff', text: '#17232c', muted: '#536673', line: '#d8e3e8', accent: '#2aaee8', onAccent: '#082432', danger: '#a3332d', soft: '#e6f6fc' };
 const dark = { bg: '#10191e', surface: '#1b282f', text: '#eff7f9', muted: '#b1c2ca', line: '#354952', accent: '#2aaee8', onAccent: '#082432', danger: '#ffaaa2', soft: '#203e4b' };
@@ -20,7 +20,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function Button({ title, onPress, secondary = false, danger = false, disabled = false, height = 48 }: { title: string; onPress: () => void; secondary?: boolean; danger?: boolean; disabled?: boolean; height?: number }) {
   const c = useTheme(), scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  return <AnimatedPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} onPressIn={() => { scale.value = withTiming(0.97, { duration: 100 }); }} onPressOut={() => { scale.value = withTiming(1, { duration: 100 }); }} style={[{ minHeight: height, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: secondary ? c.surface : danger ? c.danger : c.accent, borderWidth: secondary ? 1 : 0, borderColor: c.line, opacity: disabled ? 0.45 : 1 }, animated]}><Text style={{ color: secondary ? c.text : danger ? c.surface : c.onAccent, fontWeight: '600', textAlign: 'center' }}>{title}</Text></AnimatedPressable>;
+  return <AnimatedPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} onPressIn={() => { scale.value = withTiming(0.97, { duration: 150, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.System }); }} onPressOut={() => { scale.value = withTiming(1, { duration: 150, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.System }); }} style={[{ minHeight: height, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: secondary ? c.surface : danger ? c.danger : c.accent, borderWidth: secondary ? 1 : 0, borderColor: c.line, opacity: disabled ? 0.45 : 1 }, animated]}><Text style={{ color: secondary ? c.text : danger ? c.surface : c.onAccent, fontWeight: '600', fontSize: 16, textAlign: 'center' }}>{title}</Text></AnimatedPressable>;
 }
 export function ErrorText({ text }: { text: string }) { const c = useTheme(); return text ? <Text accessibilityRole="alert" style={{ color: c.danger, lineHeight: 21 }}>{text}</Text> : null; }
 export function Loading() { const c = useTheme(); return <View accessibilityRole="progressbar" accessibilityLabel="Chargement" style={{ gap: 12, paddingVertical: 8 }}>{['70%', '100%', '55%'].map((width) => <View key={width} style={{ width: width as `${number}%`, height: 12, borderRadius: 6, backgroundColor: c.line }} />)}</View>; }
