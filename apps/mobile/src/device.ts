@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as Device from 'expo-device';
+import * as Application from 'expo-application';
 import { p256 } from '@noble/curves/p256';
 import { fromByteArray, toByteArray } from 'base64-js';
 import { Platform } from 'react-native';
@@ -22,11 +23,22 @@ async function privateKey() {
   try { return await inFlight; } finally { inFlight = null; }
 }
 
+/** Empreinte du téléphone : identifiant Android (stable même si l'app est désinstallée puis réinstallée), haché.
+ *  Elle permet au serveur de repérer un téléphone qui « ressemble à celui d'un autre » si la clé a été effacée. */
+async function fingerprint(): Promise<string | null> {
+  try {
+    const raw = Platform.OS === 'android' ? Application.getAndroidId() : Platform.OS === 'ios' ? await Application.getIosIdForVendorAsync() : null;
+    if (!raw) return null;
+    return await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `kitpulse-app:${raw}:${Device.modelName ?? ''}`);
+  } catch { return null; }
+}
+
 export async function proveDevice(nonce: string, owner: string) {
   const key = await privateKey();
   const publicKey = fromByteArray(publicSpki(key));
   const model = Device.modelName || (Platform.OS === 'ios' ? 'iPhone' : 'Téléphone Android');
-  const registration = await api<{ keyId: string; status: string; mine: boolean }>('POST', '/devices/web/register', { publicKey, label: `${model} de ${owner}`.slice(0, 80), fingerprint: null });
+  const print = await fingerprint();
+  const registration = await api<{ keyId: string; status: string; mine: boolean }>('POST', '/devices/web/register', { publicKey, label: `${model} (app) de ${owner}`.slice(0, 80), fingerprint: print });
   const signature = signNonce(key, nonce);
-  return { deviceKeyId: registration.keyId, deviceSignature: fromByteArray(signature), fingerprint: null, privateMode: null };
+  return { deviceKeyId: registration.keyId, deviceSignature: fromByteArray(signature), fingerprint: print, privateMode: null };
 }
