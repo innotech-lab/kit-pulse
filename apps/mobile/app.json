@@ -49,7 +49,8 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
-      "package": "com.kithub.kitpulse"
+      "package": "com.kithub.kitpulse",
+      "googleServicesFile": "./google-services.json"
     },
     "extra": {
       "router": {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "571819678404",
+    "project_id": "kit-pulse",
+    "storage_bucket": "kit-pulse.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:571819678404:android:16c282ee1e6b085db94791",
+        "android_client_info": {
+          "package_name": "com.kithub.kitpulse"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD5PeHKf8mhyBle1jRAjSCLID9m31tC1eA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
