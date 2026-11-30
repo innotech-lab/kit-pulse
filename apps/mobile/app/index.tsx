@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, Vibration, View } from 'react-native';
 import { Icon as Feather, type IconName } from '../src/icons';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ArrivalReview, Justification, Leave, Notification, NotificationList, User } from '@kit-pulse/contracts';
+import type { ArrivalReview, Availability, AvailabilityStatus, Justification, Leave, Notification, NotificationList, User } from '@kit-pulse/contracts';
 import { api } from '../src/api';
 import { ChangePassword, SessionLoading, SessionProvider, SignIn, useSession } from '../src/Auth';
-import { Activity, Notifications, Tasks } from '../src/Lists';
+import { Activity, Notifications } from '../src/Lists';
+import { Tasks } from '../src/Tasks';
 import { Presence } from '../src/Presence';
 import { Agenda } from '../src/Agenda';
 import { Dashboard } from '../src/Dashboard';
@@ -13,24 +14,25 @@ import { Leaves } from '../src/Leaves';
 import { Punch } from '../src/Punch';
 import { TabBar } from '../src/TabBar';
 import { Admin } from '../src/Admin';
+import { STATUS_COLOR, STATUS_LABEL, Team } from '../src/Team';
 import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel';
 import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { Avatar, Button, Card, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
 
-type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin';
-const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Mon pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap d’activité', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', reviews_team: 'Justifications à traiter', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils', admin: 'Administration' };
-const icons: Partial<Record<Page, IconName>> = { pointage: 'clock', tasks: 'check-square', agenda: 'calendar', conges: 'sun', activity: 'bar-chart-2', attendance: 'clock', reviews: 'file-text', reviews_team: 'file-text', notifications: 'bell', dashboard: 'grid', arrivees: 'user-check', presences: 'users', devices: 'monitor', admin: 'settings' };
+type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin' | 'equipe';
+const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Mon pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap d’activité', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', reviews_team: 'Justifications à traiter', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils', admin: 'Administration', equipe: 'Équipe' };
+const icons: Partial<Record<Page, IconName>> = { pointage: 'clock', tasks: 'check-square', agenda: 'calendar', conges: 'sun', activity: 'bar-chart-2', attendance: 'clock', reviews: 'file-text', reviews_team: 'file-text', notifications: 'bell', dashboard: 'grid', arrivees: 'user-check', presences: 'users', devices: 'monitor', admin: 'settings', equipe: 'users' };
 const roles: Record<User['role'], string> = { ADMIN: 'Administrateur', HR: 'Ressources humaines', COORDINATOR: 'Coordination', MEMBER: 'Membre' };
 function pagesFor(user: User): Page[] {
   const mine: Page[] = user.role === 'ADMIN' ? [] : ['pointage', 'tasks', 'attendance'];
   const manager: Page[] = user.role === 'ADMIN' || user.role === 'HR' ? ['arrivees', 'reviews', 'reviews_team', 'presences'] : [];
-  return [...(user.role === 'ADMIN' ? ['dashboard' as Page] : mine), ...(user.role !== 'MEMBER' && user.role !== 'ADMIN' ? ['dashboard' as Page] : []), 'agenda', 'conges', 'activity', 'notifications', ...(user.role === 'MEMBER' ? ['reviews' as Page] : []), ...manager, ...(user.role === 'ADMIN' ? ['admin' as Page] : [])];
+  return [...(user.role === 'ADMIN' ? ['dashboard' as Page] : mine), ...(user.role !== 'MEMBER' && user.role !== 'ADMIN' ? ['dashboard' as Page] : []), 'agenda', 'conges', 'equipe', 'activity', 'notifications', ...(user.role === 'MEMBER' ? ['reviews' as Page] : []), ...manager, ...(user.role === 'ADMIN' ? ['admin' as Page] : [])];
 }
 function Home() {
   const { user, ready, logout } = useSession();
   const [pendingArrivals, setPendingArrivals] = useState(0), [pendingReviews, setPendingReviews] = useState(0), [pendingLeaves, setPendingLeaves] = useState(0);
-  const [peek, setPeek] = useState<Notification | null>(null);
+  const [peek, setPeek] = useState<Notification | null>(null), [myStatus, setMyStatus] = useState<AvailabilityStatus | null>(null);
   const seen = useRef<number | null>(null);
   const insets = useSafeAreaInsets();
   const c = useTheme(), [page, setPage] = useState<Page | null>(null), [unread, setUnread] = useState(0), [logoutError, setLogoutError] = useState('');
@@ -46,6 +48,7 @@ function Home() {
       seen.current = Math.max(seen.current, top);
       if (fresh.length) { setPeek(fresh.reduce((a, b) => (b.id > a.id ? b : a))); Vibration.vibrate(40); }
     })];
+    calls.push(api<Availability[]>('GET', '/availability').then((rows) => setMyStatus(rows.find((r) => r.userId === user.id)?.status ?? null)));
     if (user.role === 'ADMIN' || user.role === 'HR') {
       calls.push(api<ArrivalReview[]>('GET', '/presence/reviews').then((rows) => setPendingArrivals(rows.filter((r) => r.reviewStatus === 'PENDING' && r.userId !== user.id).length)));
       calls.push(api<Justification[]>('GET', '/justifications').then((rows) => setPendingReviews(rows.filter((r) => r.status === 'PENDING' && r.userId !== user.id).length)));
@@ -72,7 +75,7 @@ function Home() {
   const visibleTabs = tabs.filter((t) => pages.includes(t.page));
   const home = tabs[2]!.page;
   const current = page && pages.includes(page) ? page : pages.includes(home) ? home : pages[0]!;
-  const others = pages.filter((p) => !visibleTabs.some((t) => t.page === p) && p !== 'notifications' && !(hr && p === 'dashboard'));
+  const others = pages.filter((p) => !visibleTabs.some((t) => t.page === p) && p !== 'notifications' && !(hr && p === 'dashboard') && !(manager && p === 'reviews' && visibleTabs.some((t) => t.page === 'reviews_team')));
   function go(p: Page) { setPage(p); setLogoutError(''); setProfile(false); void refreshUnread(); }
   nav.current = (link: string) => navigate(link);
   function navigate(link: string) {
@@ -86,7 +89,7 @@ function Home() {
   switch (current) {
     case 'pointage': content = <Punch user={user} />; break;
     case 'dashboard': content = <Dashboard user={user} />; break;
-    case 'tasks': content = <Tasks />; break;
+    case 'tasks': content = <Tasks user={user} />; break;
     case 'agenda': content = <Agenda user={user} />; break;
     case 'conges': content = <Leaves user={user} />; break;
     case 'activity': content = <Activity />; break;
@@ -98,6 +101,7 @@ function Home() {
     case 'presences': content = <Presence team />; break;
     case 'devices': content = <Devices />; break;
     case 'admin': content = <Admin />; break;
+    case 'equipe': content = <Team user={user} onStatus={setMyStatus} />; break;
     default: content = null;
   }
   const count = (p: Page) => p === 'arrivees' ? pendingArrivals : p === 'reviews_team' ? pendingReviews : p === 'conges' ? pendingLeaves : 0;
@@ -105,7 +109,7 @@ function Home() {
   return <View style={{ flex: 1, backgroundColor: c.bg }}>
     {/* En-tête : profil à gauche, notifications à droite */}
     <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: c.bg }}>
-      <IconButton icon="user" label="Mon compte" onPress={() => setProfile(true)} />
+      <View><IconButton icon="user" label={`Mon compte${myStatus ? ` · ${STATUS_LABEL[myStatus]}` : ''}`} onPress={() => setProfile(true)} />{myStatus && <View pointerEvents="none" style={{ position: 'absolute', right: 1, bottom: 1, width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: c.bg, backgroundColor: STATUS_COLOR[myStatus] }} />}</View>
       <View style={{ flex: 1 }} />
       <IconButton icon="bell" label="Notifications" badge={unread} onPress={() => setBell(true)} />
     </View>
