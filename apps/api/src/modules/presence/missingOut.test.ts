@@ -23,3 +23,20 @@ test('Depart oublie : rappel perso apres la fin de journee, RH et admin prevenus
   const roles = notes().map((n) => n.role);
   assert.ok(roles.includes('HR') && roles.includes('ADMIN'));
 });
+
+test('Apres 21:00 la journee est terminee : un depart oublie ne laisse personne present', async (t) => {
+  const api = await startTestApi({});
+  t.after(() => api.close());
+  const ctx = api.ctx;
+  const daniel = (ctx.db.prepare("SELECT id FROM users WHERE email LIKE 'daniel%'").get() as { id: number }).id;
+  let now = new Date('2026-11-25T18:59:00Z'); // 20:59 a Bujumbura
+  ctx.now = () => now;
+  ctx.db.prepare("INSERT INTO punches (user_id, type, at, work_date, source, reason, created_by, review_status) VALUES (?, 'IN', '2026-11-25T06:00:00Z', '2026-11-25', 'MANUAL', 'test', ?, 'APPROVED')").run(daniel, daniel);
+  const rh = await api.login('rh');
+  const present = async () => ((await api.call('GET', '/presence/today', { cookie: rh })).json as { userId: number; present: boolean }[]).find((p) => p.userId === daniel)!.present;
+  assert.equal(await present(), true, 'encore present avant 21:00');
+  now = new Date('2026-11-25T19:00:00Z'); // 21:00
+  assert.equal(await present(), false, 'journee terminee a 21:00');
+  now = new Date('2026-11-25T20:41:00Z'); // 22:41
+  assert.equal(await present(), false);
+});

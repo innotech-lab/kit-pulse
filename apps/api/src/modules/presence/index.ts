@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { FaceCheckInput, WebPunchInput, ArrivalDecisionInput, ChallengeInput, Id, ManualPunchInput, RangeForUser, type ArrivalReview, type Punch, type PunchType } from '@kit-pulse/contracts';
 import { audit } from '../../core/audit.ts';
 import { arrivalSignals, faceCheckOnly, webPunch } from './webPunch.ts';
-import { remindMissingOut } from './missingOut.ts';
+import { DAY_LIMIT, remindMissingOut } from './missingOut.ts';
 import { ROOT } from '../../../../../db/lib.ts';
 import type { Ctx } from '../../core/context.ts';
 import { conflict, HttpError, notFound } from '../../core/errors.ts';
@@ -62,13 +62,15 @@ export default function presenceModule(ctx: Ctx) {
     return { workDate: date, punches, next: nextAllowed(user.id, date) };
   });
   route('get', '/today', () => {
-    const date = localParts(ctx.now(), ctx.config.timezone).date;
+    // Après l'heure limite (21:00), la journée est terminée pour tout le monde : un départ oublié ne laisse personne « présent ».
+    const { date, time } = localParts(ctx.now(), ctx.config.timezone);
+    const dayOver = time >= DAY_LIMIT;
     const rows = ctx.db.prepare(`SELECT u.id, u.full_name,
         (SELECT MIN(at) FROM punches p WHERE p.user_id = u.id AND p.work_date = ? AND p.type = 'IN' AND p.review_status != 'REJECTED') AS first_in,
         (SELECT type FROM punches p WHERE p.user_id = u.id AND p.work_date = ? AND p.review_status != 'REJECTED' ORDER BY at DESC, id DESC LIMIT 1) AS last_type,
         (SELECT at FROM punches p WHERE p.user_id = u.id AND p.work_date = ? AND p.review_status != 'REJECTED' ORDER BY at DESC, id DESC LIMIT 1) AS last_at
       FROM users u WHERE u.is_active = 1 AND u.role != 'ADMIN' ORDER BY u.full_name`).all(date, date, date) as Record<string, unknown>[];
-    return rows.map((r) => ({ userId: r.id as number, fullName: r.full_name as string, present: r.last_type === 'IN', firstIn: (r.first_in as string | null) ?? null, lastPunchAt: (r.last_at as string | null) ?? null }));
+    return rows.map((r) => ({ userId: r.id as number, fullName: r.full_name as string, present: !dayOver && r.last_type === 'IN', firstIn: (r.first_in as string | null) ?? null, lastPunchAt: (r.last_at as string | null) ?? null }));
   });
   route('get', '/', ({ query }) => {
     const r = parse(RangeForUser, query);
