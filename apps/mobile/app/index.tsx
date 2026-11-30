@@ -5,9 +5,13 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import type { ArrivalReview, Justification, Leave, Notification, NotificationList, User } from '@kit-pulse/contracts';
 import { api } from '../src/api';
 import { ChangePassword, SessionLoading, SessionProvider, SignIn, useSession } from '../src/Auth';
-import { Activity, Agenda, Dashboard, Notifications, PresenceHistory, Tasks } from '../src/Lists';
+import { Activity, Notifications, Tasks } from '../src/Lists';
+import { Presence } from '../src/Presence';
+import { Agenda } from '../src/Agenda';
+import { Dashboard } from '../src/Dashboard';
 import { Leaves } from '../src/Leaves';
 import { Punch } from '../src/Punch';
+import { TabBar } from '../src/TabBar';
 import { Admin } from '../src/Admin';
 import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel';
 import { onPushOpened, registerPush } from '../src/push';
@@ -88,8 +92,8 @@ function Home() {
     case 'arrivees': content = <Arrivals user={user} />; break;
     case 'reviews': content = <Justifications user={user} />; break;
     case 'reviews_team': content = <Justifications user={user} initialTeam />; break;
-    case 'attendance': content = <PresenceHistory />; break;
-    case 'presences': content = <PresenceHistory team />; break;
+    case 'attendance': content = <Presence />; break;
+    case 'presences': content = <Presence team />; break;
     case 'devices': content = <Devices />; break;
     case 'admin': content = <Admin />; break;
     default: content = null;
@@ -106,23 +110,7 @@ function Home() {
     <ListItem style={{ flex: 1 }} key={current} index={0}>{content}</ListItem>
     {logoutError ? <View style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 12) + 96 }}><Notice text={logoutError} tone="danger" /></View> : null}
 
-    {/* Barre du bas : icônes seules, bouton central en relief */}
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12), alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: 30, height: 64, paddingHorizontal: 8, width: '92%', maxWidth: 480, shadowColor: '#16162a', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}>
-        {visibleTabs.map((tab, i) => {
-          const selected = tab.page === current;
-          if (i === 2 && tab.page === home) return <View key={tab.page} style={{ flex: 1, alignItems: 'center' }}>
-            <Touch selected={selected} label={labels[tab.page]} onPress={() => go(tab.page)} style={{ width: 66, height: 66, borderRadius: 33, marginTop: -40, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 6, borderColor: c.bg, shadowColor: c.accent, shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
-              <Feather name={tab.icon} size={26} color="#fff" />
-            </Touch>
-          </View>;
-          return <Touch key={tab.page} selected={selected} label={labels[tab.page]} onPress={() => go(tab.page)} style={{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }}>
-            <View><Feather name={tab.icon} size={23} color={selected ? c.accent : c.muted} strokeWidth={selected ? 2.4 : 2} /><Dot n={count(tab.page)} ring={c.surface} /></View>
-            <View style={{ marginTop: 6, width: 5, height: 5, borderRadius: 3, backgroundColor: selected ? c.accent : 'transparent' }} />
-          </Touch>;
-        })}
-      </View>
-    </View>
+    <TabBar bottom={Math.max(insets.bottom, 12)} current={current} onSelect={(k) => go(k as Page)} tabs={visibleTabs.map((t, i) => ({ key: t.page, icon: t.icon, label: labels[t.page], count: count(t.page), center: i === 2 && t.page === home }))} />
 
     <NotificationPeek item={peek} onClose={() => setPeek(null)} onOpen={(n) => { setPeek(null); void api('POST', `/notifications/${n.id}/read`).catch(() => {}).finally(() => void refreshUnread()); if (n.link) navigate(n.link); }} />
     <NotificationsPanel visible={bell} onClose={() => setBell(false)} onNavigate={navigate} onUnread={setUnread} />

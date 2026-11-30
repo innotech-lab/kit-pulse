@@ -1,6 +1,7 @@
 // Design system mobile KIT-Pulse (thème clair uniquement). Couleurs du logo KiT Hub : violet (Hub) en principal,
 // cyan (l'arc) en repère « maintenant » et en second ton, noir du « KiT » pour le texte. Grandes cartes arrondies.
-import { createContext, useContext, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { FEEDBACK_MS, FeedbackIcon, LetterBurst, type Feedback } from './feedback';
 import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,13 +86,34 @@ export function Input({ label, icon, right, ...props }: TextInputProps & { label
     </View></View>;
 }
 
-/** Bouton pilule. Variantes : principal (violet), secondaire (contour), clair (sur fond violet), danger. */
-export function Button({ title, onPress, secondary = false, danger = false, light = false, disabled = false, height = 54, icon }: { title: string; onPress: () => void; secondary?: boolean; danger?: boolean; light?: boolean; disabled?: boolean; height?: number; icon?: IconName }) {
-  const c = useTheme();
+/** Bouton pilule. Variantes : principal (violet), secondaire (contour), clair (sur fond violet), danger.
+ *  Avec `feedback`, onPress peut être async : pendant l'action le bouton patiente, puis en cas de succès son texte
+ *  se transforme en icône animée (V, croix, poubelle). onPress peut renvoyer `false` (annulé ou échec : pas d'animation)
+ *  ou une fonction, appelée après l'animation (fermer une fiche, recharger une liste). */
+export function Button({ title, onPress, secondary = false, danger = false, light = false, disabled = false, height = 54, icon, feedback, celebrate = false }: { title: string; onPress: () => unknown; secondary?: boolean; danger?: boolean; light?: boolean; disabled?: boolean; height?: number; icon?: IconName; feedback?: Feedback; celebrate?: boolean }) {
+  const c = useTheme(), [phase, setPhase] = useState<'idle' | 'busy' | 'done'>('idle'), live = useRef(true), text = useSharedValue(1);
+  // Animation déclenchée de l'extérieur (décision prise dans une fiche, jouée sur le bouton de la carte).
+  useEffect(() => { setPhase(celebrate ? 'done' : 'idle'); }, [celebrate]);
+  useEffect(() => () => { live.current = false; }, []);
   const bg = light ? '#ffffff' : secondary ? c.surface : danger ? c.danger : c.accent;
-  const fg = light ? c.accent : secondary ? c.text : '#ffffff';
-  return <Touch disabled={disabled} onPress={onPress} label={title} style={{ minHeight: height, borderRadius: height / 2, paddingHorizontal: 20, flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: secondary ? 1.5 : 0, borderColor: c.line }}>
-    {icon && <Feather name={icon} size={18} color={fg} />}<Text style={{ color: fg, fontWeight: '700', fontSize: 15 }}>{title}</Text>
+  const fg = light ? c.accent : secondary ? (feedback === 'reject' || feedback === 'delete' ? c.danger : c.text) : '#ffffff';
+  const textStyle = useAnimatedStyle(() => ({ opacity: text.value, transform: [{ scale: 0.85 + text.value * 0.15 }] }));
+  async function press() {
+    if (!feedback) { onPress(); return; }
+    if (phase !== 'idle') return;
+    setPhase('busy');
+    try {
+      const result = await onPress();
+      if (result === false || !live.current) { if (live.current) setPhase('idle'); return; }
+      setPhase('done');
+      await new Promise((r) => setTimeout(r, FEEDBACK_MS));
+      if (typeof result === 'function') (result as () => void)();
+    } catch { /* l'erreur est affichée par l'écran */ }
+    if (live.current) { setPhase('idle'); text.value = withTiming(1, { duration: 160, reduceMotion: ReduceMotion.System }); }
+  }
+  return <Touch disabled={disabled || phase === 'busy'} onPress={() => void press()} label={title} style={{ minHeight: height, borderRadius: height / 2, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: secondary ? 1.5 : 0, borderColor: c.line }}>
+    {phase === 'done' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}><View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View><FeedbackIcon kind={feedback} color={fg} /></View> :
+      <Animated.View style={[{ flexDirection: 'row', gap: 8, alignItems: 'center', opacity: phase === 'busy' ? 0.55 : 1 }, textStyle]}>{icon && <Feather name={icon} size={18} color={fg} />}<Text style={{ color: fg, fontWeight: '700', fontSize: 15 }}>{phase === 'busy' ? `${title}…` : title}</Text></Animated.View>}
   </Touch>;
 }
 export function IconButton({ icon, label, onPress, badge = 0, glass = false }: { icon: IconName; label: string; onPress: () => void; badge?: number; glass?: boolean }) {

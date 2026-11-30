@@ -10,7 +10,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { FaceStatus, Role, User, WebDevice, WebDeviceDetail } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
-import { confirmAction } from './Lists';
+import { ask } from './feedback';
 import { Avatar, Button, Card, Chips, Empty, ErrorText, Input, ListItem, Loading, Notice, Pill, Row, Screen, Segmented, Sheet, useTheme } from './ui';
 
 type Tab = 'accounts' | 'devices' | 'holidays' | 'schedule';
@@ -54,7 +54,7 @@ function Accounts() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
   }, []);
   useEffect(() => { void load(); api<{ domain: string }>('GET', '/users/email-domain').then((d) => setDomain(d.domain)).catch(() => {}); }, [load]);
-  async function run(action: () => Promise<unknown>, done: string) { setBusy(true); setError(''); setMessage(''); try { await action(); setMessage(done); await load(); return true; } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); return false; } finally { setBusy(false); } }
+  async function run(action: () => Promise<unknown>, done: string, after?: () => void): Promise<false | (() => void)> { setBusy(true); setError(''); setMessage(''); try { await action(); return () => { setMessage(done); after?.(); void load(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); return false; } finally { setBusy(false); } }
 
   function openCreate() { setEditing(null); setForm(empty); setExternal(false); setEmailEdited(false); setError(''); setFormOpen(true); }
   function openEdit(u: User) {
@@ -66,17 +66,17 @@ function Accounts() {
   const fullEmail = external ? form.email : `${form.email}@${domain}`;
   async function save() {
     const body = { email: fullEmail, fullName: form.fullName.trim(), role: form.role, jobTitle: form.jobTitle.trim() || null, ...(editing ? {} : { password: form.password }) };
-    if (await run(() => api(editing ? 'PATCH' : 'POST', editing ? `/users/${editing.id}` : '/users', body), editing ? 'Compte modifié' : 'Compte créé')) setFormOpen(false);
+    return run(() => api(editing ? 'PATCH' : 'POST', editing ? `/users/${editing.id}` : '/users', body), editing ? 'Compte modifié' : 'Compte créé', () => setFormOpen(false));
   }
-  function reset(u: User) {
-    confirmAction('Réinitialiser le mot de passe ?', `Les sessions de ${u.fullName} seront fermées.`, () => {
-      const password = temporaryPassword();
-      void run(() => api('POST', `/users/${u.id}/reset-password`, { password }), 'Mot de passe réinitialisé').then((ok) => { if (ok) { setSelected(null); setTemporary(password); } });
-    }, true);
+  async function reset(u: User) {
+    if (!(await ask('Réinitialiser le mot de passe ?', `Les sessions de ${u.fullName} seront fermées.`, 'Réinitialiser', true))) return;
+    const password = temporaryPassword();
+    const done = await run(() => api('POST', `/users/${u.id}/reset-password`, { password }), 'Mot de passe réinitialisé', () => { setSelected(null); setTemporary(password); });
+    if (done) done();
   }
-  function toggle(u: User) {
-    const go = () => void run(() => api('POST', `/users/${u.id}/${u.isActive ? 'deactivate' : 'activate'}`), u.isActive ? 'Compte désactivé' : 'Compte réactivé').then((ok) => ok && setSelected(null));
-    if (u.isActive) confirmAction('Désactiver le compte ?', `Le compte de ${u.fullName} sera désactivé et ses sessions fermées.`, go, true); else go();
+  async function toggle(u: User) {
+    if (u.isActive && !(await ask('Désactiver le compte ?', `Le compte de ${u.fullName} sera désactivé et ses sessions fermées.`, 'Désactiver', true))) return false;
+    return run(() => api('POST', `/users/${u.id}/${u.isActive ? 'deactivate' : 'activate'}`), u.isActive ? 'Compte désactivé' : 'Compte réactivé', () => setSelected(null));
   }
   const list = users?.filter((u) => u.isActive === (filter === 'active')) ?? [];
   const valid = !!form.fullName.trim() && !!form.email && (external || !!domain) && (!!editing || form.password.length >= 10);
@@ -104,9 +104,9 @@ function Accounts() {
       <Card style={{ paddingVertical: 4, gap: 0 }}>
         <Row icon="file-text" title="Modifier" subtitle="Nom, adresse, rôle, fonction" onPress={() => openEdit(selected)} />
         <Row icon="camera" title="Visage" subtitle={faces[selected.id]?.enrolled ? `Enregistré${faces[selected.id]?.enrolledAt ? ` le ${when(faces[selected.id]!.enrolledAt)}` : ''}` : 'Pas encore enregistré'} onPress={selected.isActive ? () => { setFaceUser(selected); setSelected(null); } : undefined} />
-        <Row icon="lock" title="Réinitialiser le mot de passe" subtitle="Génère un mot de passe temporaire" onPress={busy ? undefined : () => reset(selected)} last />
+        <Row icon="lock" title="Réinitialiser le mot de passe" subtitle="Génère un mot de passe temporaire" onPress={busy ? undefined : () => void reset(selected)} last />
       </Card>
-      <Button title={selected.isActive ? 'Désactiver le compte' : 'Réactiver le compte'} danger={selected.isActive} disabled={busy} onPress={() => toggle(selected)} />
+      <Button title={selected.isActive ? 'Désactiver le compte' : 'Réactiver le compte'} secondary={selected.isActive} feedback={selected.isActive ? 'reject' : 'confirm'} onPress={() => toggle(selected)} />
     </>}</Sheet>
 
     <Sheet visible={formOpen} title={editing ? 'Modifier le compte' : 'Créer un compte'} onClose={() => setFormOpen(false)}>
@@ -126,14 +126,14 @@ function Accounts() {
         <Pressable accessibilityRole="button" onPress={() => setForm({ ...form, password: temporaryPassword() })} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Text style={{ color: c.accent, fontWeight: '700', fontSize: 13 }}>Générer un mot de passe</Text></Pressable>
       </>}
       <ErrorText text={error} />
-      <Button title={busy ? 'Enregistrement…' : 'Enregistrer'} disabled={busy || !valid} onPress={() => void save()} />
+      <Button title="Enregistrer" feedback="confirm" disabled={!valid} onPress={save} />
     </Sheet>
 
     <Sheet visible={editDomain} title="Domaine e-mail" onClose={() => setEditDomain(false)}>
       <Text style={{ color: c.text2 }}>Domaine utilisé pour créer les adresses des comptes.</Text>
       <Input label="Domaine" autoCapitalize="none" placeholder="kit-hub.com" value={domainDraft} onChangeText={setDomainDraft} />
       <ErrorText text={error} />
-      <Button title={busy ? 'Enregistrement…' : 'Enregistrer'} disabled={busy || !domainDraft.trim()} onPress={() => void run(async () => { const r = await api<{ domain: string }>('PUT', '/users/email-domain', { domain: domainDraft.trim() }); setDomain(r.domain); }, 'Domaine enregistré').then((ok) => ok && setEditDomain(false))} />
+      <Button title="Enregistrer" feedback="confirm" disabled={!domainDraft.trim()} onPress={() => run(async () => { const r = await api<{ domain: string }>('PUT', '/users/email-domain', { domain: domainDraft.trim() }); setDomain(r.domain); }, 'Domaine enregistré', () => setEditDomain(false))} />
     </Sheet>
 
     <Sheet visible={!!temporary} title="Mot de passe réinitialisé" onClose={() => setTemporary('')}>
@@ -171,8 +171,8 @@ function FaceEnrollment({ person, status, onClose, onChanged }: { person: User; 
     } catch (e) { setError(e instanceof Error ? e.message : 'Capture impossible'); }
     finally { await Promise.allSettled(tmp.map((u) => FileSystem.deleteAsync(u, { idempotent: true }))); setBusy(false); }
   }
-  async function save() { setBusy(true); setError(''); try { const s = await api<FaceStatus>('POST', `/users/${person.id}/face`, { photos, consent: true }); onChanged(s, 'Visage enregistré'); onClose(); } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); } finally { setBusy(false); } }
-  function remove() { confirmAction('Supprimer l’empreinte ?', `L’empreinte faciale de ${person.fullName} sera supprimée.`, () => { setBusy(true); void api('DELETE', `/users/${person.id}/face`).then(() => { onChanged({ enrolled: false, enrolledAt: null, enrolledBy: null, samples: 0 }, 'Empreinte supprimée'); onClose(); }).catch((e: Error) => setError(e.message)).finally(() => setBusy(false)); }, true); }
+  async function save() { setBusy(true); setError(''); try { const s = await api<FaceStatus>('POST', `/users/${person.id}/face`, { photos, consent: true }); return () => { onChanged(s, 'Visage enregistré'); onClose(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); return false; } finally { setBusy(false); } }
+  async function remove() { if (!(await ask('Supprimer l’empreinte ?', `L’empreinte faciale de ${person.fullName} sera supprimée.`, 'Supprimer', true))) return false; setBusy(true); try { await api('DELETE', `/users/${person.id}/face`); return () => { onChanged({ enrolled: false, enrolledAt: null, enrolledBy: null, samples: 0 }, 'Empreinte supprimée'); onClose(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Suppression impossible'); return false; } finally { setBusy(false); } }
   const shot = SHOTS[photos.length];
   return <Sheet visible title={`Visage · ${person.fullName}`} onClose={onClose}>
     {status?.enrolled && <Notice text={`Visage déjà enregistré (${status.samples} photos). Un nouvel enregistrement le remplacera.`} tone="neutral" />}
@@ -188,12 +188,12 @@ function FaceEnrollment({ person, status, onClose, onChanged }: { person: User; 
         <Button title={busy ? 'Préparation…' : 'Prendre la photo'} icon="aperture" disabled={busy || !permission?.granted} onPress={() => void capture()} />
       </> : <>
         <View style={{ flexDirection: 'row', gap: 8 }}>{photos.map((p, i) => <Image key={i} source={{ uri: p }} style={{ flex: 1, aspectRatio: 3 / 4, borderRadius: 12 }} />)}</View>
-        <Button title={busy ? 'Analyse du visage…' : 'Enregistrer le visage'} icon="check-circle" disabled={busy} onPress={() => void save()} />
+        <Button title="Enregistrer le visage" feedback="confirm" onPress={save} />
       </>}
       {photos.length > 0 && <Button title="Recommencer les photos" secondary disabled={busy} onPress={() => setPhotos([])} />}
     </>}
     <ErrorText text={error} />
-    {status?.enrolled && <Button title="Supprimer l’empreinte" danger disabled={busy} onPress={remove} />}
+    {status?.enrolled && <Button title="Supprimer l’empreinte" secondary feedback="delete" onPress={remove} />}
   </Sheet>;
 }
 
@@ -204,7 +204,7 @@ function Devices() {
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setItems(await api<WebDevice[]>('GET', '/devices/web')); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); } }, []);
   useEffect(() => { void load(); }, [load]);
-  async function act(d: WebDevice, action: 'approve' | 'revoke') { setBusy(true); setError(''); setMessage(''); try { await api('POST', `/devices/web/${d.id}/${action}`); setMessage(action === 'approve' ? 'Appareil approuvé' : 'Appareil révoqué'); setDetail(null); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); } }
+  async function act(d: WebDevice, action: 'approve' | 'revoke') { if (action === 'revoke' && !(await ask('Révoquer cet appareil ?', `L’appareil ${d.label} de ${d.ownerName} sera révoqué.`, 'Révoquer', true))) return false; setBusy(true); setError(''); setMessage(''); try { await api('POST', `/devices/web/${d.id}/${action}`); return () => { setMessage(action === 'approve' ? 'Appareil approuvé' : 'Appareil révoqué'); setDetail(null); void load(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); return false; } finally { setBusy(false); } }
   async function open(id: number) { setBusy(true); try { setDetail(await api<WebDeviceDetail>('GET', `/devices/web/${id}`)); } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); } finally { setBusy(false); } }
   const tone = (s: WebDevice['status']) => s === 'APPROVED' ? 'ok' as const : s === 'PENDING' ? 'warn' as const : 'danger' as const;
   const label = (s: WebDevice['status']) => s === 'APPROVED' ? 'Approuvé' : s === 'PENDING' ? 'En attente' : 'Révoqué';
@@ -219,8 +219,8 @@ function Devices() {
         <Pill text={label(d.status)} tone={tone(d.status)} />
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {d.status !== 'APPROVED' && <View style={{ flex: 1 }}><Button title="Approuver" height={44} disabled={busy} onPress={() => void act(d, 'approve')} /></View>}
-        {d.status !== 'REVOKED' && <View style={{ flex: 1 }}><Button title="Révoquer" height={44} danger disabled={busy} onPress={() => confirmAction('Révoquer cet appareil ?', `L’appareil ${d.label} de ${d.ownerName} sera révoqué.`, () => void act(d, 'revoke'), true)} /></View>}
+        {d.status !== 'APPROVED' && <View style={{ flex: 1 }}><Button title="Approuver" height={44} feedback="confirm" onPress={() => act(d, 'approve')} /></View>}
+        {d.status !== 'REVOKED' && <View style={{ flex: 1 }}><Button title="Révoquer" height={44} secondary feedback="reject" onPress={() => act(d, 'revoke')} /></View>}
       </View>
     </Card></ListItem>)}
     <Sheet visible={!!detail} title={detail?.label ?? 'Appareil'} onClose={() => setDetail(null)}>{detail && <>
@@ -243,8 +243,8 @@ function Holidays() {
   useEffect(() => { void load(year); }, [load, year]);
   async function add() {
     setBusy(true); setError(''); setMessage('');
-    try { await api('POST', '/attendance/holidays', { date, label: label.trim() }); setAdding(false); setMessage('Jour férié enregistré'); const y = date.slice(0, 4); setDate(''); setLabel(''); if (years.includes(y) && y !== year) setYear(y); else await load(year); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); } finally { setBusy(false); }
+    try { await api('POST', '/attendance/holidays', { date, label: label.trim() }); const y = date.slice(0, 4); return () => { setAdding(false); setMessage('Jour férié enregistré'); setDate(''); setLabel(''); if (years.includes(y) && y !== year) setYear(y); else void load(year); }; }
+    catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); return false; } finally { setBusy(false); }
   }
   return <>
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
@@ -263,7 +263,7 @@ function Holidays() {
       <Input label="Date (AAAA-MM-JJ)" icon="calendar" placeholder={`${year}-12-25`} keyboardType="numbers-and-punctuation" maxLength={10} value={date} onChangeText={setDate} />
       <Input label="Libellé" maxLength={120} placeholder="Noël" value={label} onChangeText={setLabel} />
       <ErrorText text={error} />
-      <Button title={busy ? 'Enregistrement…' : 'Enregistrer'} disabled={busy || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !label.trim()} onPress={() => void add()} />
+      <Button title="Enregistrer" feedback="confirm" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date) || !label.trim()} onPress={add} />
     </Sheet>
   </>;
 }
@@ -283,8 +283,7 @@ function Schedule() {
   useEffect(() => { void load(); }, [load]);
   const g = Number(grace), valid = hhmm.test(start) && hhmm.test(end) && start < end && /^\d{1,3}$/.test(grace) && g <= 120 && on.length > 0;
   const after = (extra: number) => { if (!hhmm.test(start)) return '--:--'; const t = (Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + (g || 0) + extra) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
-  async function doSave() { setBusy(true); setError(''); setMessage(''); try { await api('PUT', '/attendance/schedule', { days: [...on].sort().map((weekday) => ({ weekday, startTime: start, endTime: end, graceMinutes: g })) }); setMessage('Horaires enregistrés'); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); } finally { setBusy(false); } }
-  const save = () => varied ? confirmAction('Uniformiser les horaires', 'Les horaires diffèrent selon les jours. Enregistrer appliquera les mêmes horaires aux jours sélectionnés.', () => void doSave()) : void doSave();
+  async function save() { if (varied && !(await ask('Uniformiser les horaires', 'Les horaires diffèrent selon les jours. Enregistrer appliquera les mêmes horaires aux jours sélectionnés.', 'Continuer'))) return false; setBusy(true); setError(''); setMessage(''); try { await api('PUT', '/attendance/schedule', { days: [...on].sort().map((weekday) => ({ weekday, startTime: start, endTime: end, graceMinutes: g })) }); return () => { setMessage('Horaires enregistrés'); void load(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); return false; } finally { setBusy(false); } }
   if (!days) return <><ErrorText text={error} /><Loading rows={2} /></>;
   return <>
     <ErrorText text={error} /><Notice text={message} />
@@ -301,7 +300,7 @@ function Schedule() {
         <Text style={{ color: c.text2, fontSize: 13 }}>• Absent si aucun pointage à {after(0)} passé</Text>
         <Text style={{ color: c.text2, fontSize: 13 }}>• Heures sup avant {hhmm.test(start) ? start : '--:--'} et après {hhmm.test(end) ? end : '--:--'} (au-delà de 15 min)</Text>
       </View>
-      <Button title={busy ? 'Enregistrement…' : 'Enregistrer'} disabled={busy || !valid} onPress={save} />
+      <Button title="Enregistrer" feedback="confirm" disabled={!valid} onPress={save} />
     </Card>
   </>;
 }

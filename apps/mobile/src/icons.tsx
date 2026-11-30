@@ -3,7 +3,7 @@
 import {
   Aperture, ArrowRight, Bell, Calendar, Camera, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert,
   CircleCheck, Clock, Ellipsis, Eye, EyeOff, FileText, House, Inbox, LayoutGrid, LogIn, LogOut, Mail, Monitor, Lock, Send, Shield,
-  SquareCheck, Sun, Trash2, Settings, UserCheck, Users, X, type LucideIcon,
+  SquareCheck, Sun, Trash2, Settings, MapPin, UserCheck, Users, X, type LucideIcon,
 } from 'lucide-react-native';
 
 const map = {
@@ -11,7 +11,7 @@ const map = {
   'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight, 'chevron-up': ChevronUp, circle: Circle,
   'alert-circle': CircleAlert, 'check-circle': CircleCheck, clock: Clock, 'more-horizontal': Ellipsis, eye: Eye, 'eye-off': EyeOff,
   'file-text': FileText, home: House, inbox: Inbox, grid: LayoutGrid, 'log-in': LogIn, 'log-out': LogOut, mail: Mail, monitor: Monitor,
-  lock: Lock, send: Send, shield: Shield, 'check-square': SquareCheck, sun: Sun, 'user-check': UserCheck, users: Users, x: X, trash: Trash2, settings: Settings,
+  lock: Lock, send: Send, shield: Shield, 'check-square': SquareCheck, sun: Sun, 'user-check': UserCheck, users: Users, x: X, trash: Trash2, settings: Settings, pin: MapPin,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof map;
 

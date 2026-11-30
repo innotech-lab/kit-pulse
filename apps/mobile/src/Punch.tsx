@@ -57,14 +57,14 @@ export function Punch({ user }: { user: User }) {
       const location = await locate();
       const input = WebPunchInput.parse({ type, nonce, ...proof, ...location, photo, livenessFrames: frames });
       const value = await api<PunchRecord>('POST', '/presence/web-punch', input);
-      setCapturing(false); setImages([]); setResult(null); setMessage(`${type === 'OUT' ? 'Départ' : isReturn ? 'Retour' : 'Arrivée'} enregistré à ${time(value.at)}${value.reviewStatus === 'PENDING' ? ' · à valider par les RH' : ''}`);
-      await refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Pointage impossible'); } finally { setBusy(false); }
+      const done = () => { setCapturing(false); setImages([]); setResult(null); setMessage(`${type === 'OUT' ? 'Départ' : isReturn ? 'Retour' : 'Arrivée'} enregistré à ${time(value.at)}${value.reviewStatus === 'PENDING' ? ' · à valider par les RH' : ''}`); void refresh(); };
+      return done;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Pointage impossible'); return false; } finally { setBusy(false); }
   }
   async function begin() {
     if (!today) return;
-    if (today.next === 'OUT') { Alert.alert('Pointer votre départ maintenant ?', 'Votre journée sera marquée comme terminée à cette heure.', [{ text: 'Annuler', style: 'cancel' }, { text: 'Pointer mon départ', onPress: () => void send('OUT') }]); return; }
-    if (isReturn) { await send('IN'); return; }
+    if (today.next === 'OUT') { Alert.alert('Pointer votre départ maintenant ?', 'Votre journée sera marquée comme terminée à cette heure.', [{ text: 'Annuler', style: 'cancel' }, { text: 'Pointer mon départ', onPress: () => void send('OUT').then((done) => { if (done) done(); }) }]); return; }
+    if (isReturn) { const done = await send('IN'); if (done) done(); return; }
     const grant = permission?.granted ? permission : await requestPermission();
     if (!grant.granted) { setError('Autorisez la caméra pour prendre votre photo d’arrivée.'); return; }
     setError(''); setImages([]); setResult(null); setCapturing(true);
@@ -126,7 +126,7 @@ export function Punch({ user }: { user: User }) {
         <Image source={{ uri: images[0] }} style={{ height: 240, borderRadius: 20 }} resizeMode="cover" />
         <View style={{ alignItems: 'center', gap: 6 }}>{result ? <Pill text={faceLabel[result.verdict]} tone={result.verdict === 'MATCH' ? 'ok' : result.verdict === 'UNAVAILABLE' ? 'neutral' : 'warn'} /> : <Pill text="Analyse en cours…" tone="accent" />}{result?.score !== null && result?.score !== undefined && <Text style={{ color: c.muted, fontSize: 12 }}>Ressemblance {Math.round(result.score * 100)} %</Text>}</View>
         <Label muted style={{ textAlign: 'center' }}>Les RH vérifieront votre arrivée, même si la reconnaissance est indisponible.</Label>
-        <Button title={busy ? 'Envoi…' : 'Envoyer mon arrivée'} icon="send" disabled={busy || !result} onPress={() => void send('IN', images[0]!, images.slice(1))} />
+        <Button title="Envoyer mon arrivée" feedback="send" disabled={!result} onPress={() => send('IN', images[0]!, images.slice(1))} />
         <Button title="Reprendre les photos" secondary disabled={busy} onPress={() => { setImages([]); setResult(null); }} />
       </>}
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setCapturing(false); setImages([]); setResult(null); }} style={{ alignSelf: 'center', padding: 10 }}><Text style={{ color: c.muted, fontWeight: '600' }}>Annuler</Text></Pressable>

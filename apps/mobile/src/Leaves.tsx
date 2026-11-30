@@ -3,15 +3,15 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
 import { LeaveRequestInput, type Leave, type LeaveKind, type User } from '@kit-pulse/contracts';
 import { api } from './api';
-import { confirmAction } from './Lists';
+import { ask, FEEDBACK_MS } from './feedback';
 import { hasPlaceholder, letterTemplate } from './letters';
-import { Button, Card, ErrorText, Input, Label, ListItem, Loading, Screen, Title, useTheme } from './ui';
+import { Avatar, Button, Card, Chips, Empty, ErrorText, Input, ListItem, Loading, Notice, Pill, Screen, Segmented, Sheet, Touch, useTheme } from './ui';
 import { day, isoDay } from './time';
 
 const labels: Record<LeaveKind, string> = { ANNUAL: 'Congé annuel', SICK: 'Congé maladie', MATERNITY: 'Congé de maternité', PATERNITY: 'Congé de paternité', FAMILY: 'Congé de circonstance', UNPAID: 'Congé sans solde', OTHER: 'Autre congé' };
 const statuses = { PENDING: 'En attente', APPROVED: 'Accordé', REJECTED: 'Refusé', CANCELLED: 'Annulé' } as const;
 export function Leaves({ user }: { user: User }) {
-  const c = useTheme(), [expanded, setExpanded] = useState<number | null>(null);
+  const c = useTheme();
   const manager = user.role === 'ADMIN' || user.role === 'HR';
   const [items, setItems] = useState<Leave[] | null>(null), [team, setTeam] = useState(false), [asking, setAsking] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -22,18 +22,78 @@ export function Leaves({ user }: { user: User }) {
   useEffect(() => { setItems(null); void load(); }, [team]);
   async function submit() {
     const parsed = LeaveRequestInput.safeParse({ kind, startDate, endDate, subject, letter });
-    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Demande invalide'); return; }
-    if (hasPlaceholder(letter)) { setError('Complétez les passages entre crochets avant l’envoi.'); return; }
-    setBusy(true); setError(''); try { await api('POST', '/leaves', parsed.data); setAsking(false); setLetter(''); setMessage('Demande envoyée aux RH'); setTeam(false); if (!team) await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Envoi impossible'); } finally { setBusy(false); }
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Demande invalide'); return false; }
+    if (hasPlaceholder(letter)) { setError('Complétez les passages entre crochets avant l’envoi.'); return false; }
+    setBusy(true); setError(''); try { await api('POST', '/leaves', parsed.data); return () => { setAsking(false); setLetter(''); setMessage('Demande envoyée aux RH'); setTeam(false); if (!team) void load(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Envoi impossible'); return false; } finally { setBusy(false); }
   }
   async function decide(item: Leave, approved: boolean) {
     const note = (notes[item.id] ?? '').trim();
-    if (!approved && note.length < 3) { setError('Indiquez le motif du refus (3 caractères minimum).'); return; }
-    setBusy(true); setError(''); try { await api('POST', `/leaves/${item.id}/decision`, approved ? { status: 'APPROVED', grantedStart: item.startDate, grantedEnd: item.endDate, note: note || null } : { status: 'REJECTED', note }); setMessage(approved ? 'Congé accordé' : 'Congé refusé'); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Décision impossible'); } finally { setBusy(false); }
+    if (!approved && note.length < 3) { setError('Indiquez le motif du refus (3 caractères minimum).'); return false; }
+    setBusy(true); setError(''); try { await api('POST', `/leaves/${item.id}/decision`, approved ? { status: 'APPROVED', grantedStart: item.startDate, grantedEnd: item.endDate, note: note || null } : { status: 'REJECTED', note }); return () => { setMessage(approved ? 'Congé accordé' : 'Congé refusé'); void load(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Décision impossible'); return false; } finally { setBusy(false); }
   }
-  async function withdraw(item: Leave) { setBusy(true); try { await api('POST', `/leaves/${item.id}/withdraw`); setMessage('Demande retirée'); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); } }
-  return <Screen title="Congés" subtitle="Vos demandes et leurs décisions" onRefresh={load}>{manager && <View style={{ flexDirection: 'row', borderRadius: 8, height: 36, padding: 4, backgroundColor: c.bg, borderWidth: 1, borderColor: c.line }}>{[false, true].map((v) => <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: team === v }} onPress={() => { setTeam(v); setAsking(false); }} style={{ flex: 1, height: 26, justifyContent: 'center', alignItems: 'center', borderRadius: 6, backgroundColor: team === v ? c.surface : c.bg }}><Text style={{ color: team === v ? c.text : c.muted, fontSize: 14 }}>{v ? `À traiter${pendingCount ? ` · ${pendingCount}` : ''}` : 'Mes demandes'}</Text></Pressable>)}</View>}{!team && <Button title={asking ? 'Fermer le formulaire' : 'Demander un congé'} secondary={asking} onPress={() => { setAsking(!asking); setError(''); }} />}<ErrorText text={error} />{message ? <Label>{message}</Label> : null}
-    {asking && <Card><Title>Nouvelle demande</Title><Label>Type de congé</Label><View style={{ gap: 8 }}>{(Object.keys(labels) as LeaveKind[]).map((k) => <Button key={k} title={labels[k]} secondary={kind !== k} onPress={() => { setKind(k); setSubject(`Demande de ${labels[k].toLowerCase()}`); }} />)}</View><Input label="Début · AAAA-MM-JJ" value={startDate} onChangeText={setStartDate} placeholder="2026-12-14" /><Input label="Fin · AAAA-MM-JJ" value={endDate} onChangeText={setEndDate} placeholder="2026-12-18" /><Input label="Objet" value={subject} onChangeText={setSubject} maxLength={150} /><Button title="Utiliser le modèle de lettre" secondary onPress={() => { if (letter) confirmAction('Remplacer votre texte ?', 'Le modèle remplacera la lettre en cours.', () => setLetter(letterTemplate(kind, startDate, endDate))); else setLetter(letterTemplate(kind, startDate, endDate)); }} /><Input label="Lettre aux RH" multiline value={letter} onChangeText={setLetter} maxLength={5000} /><Label muted>Relisez et complétez votre lettre avant l’envoi</Label><Button title={busy ? 'Envoi…' : 'Envoyer la demande'} disabled={busy} onPress={() => void submit()} /></Card>}
-    {!items ? <Loading /> : !items.filter((item) => !team || item.status === 'PENDING').length ? <View style={{ alignItems: 'center', paddingVertical: 40, gap: 8 }}><Feather name="calendar" size={24} color={c.muted} /><Text style={{ color: c.text, textAlign: 'center', fontWeight: '500' }}>Aucune demande de congé</Text><Text style={{ color: c.muted, textAlign: 'center', fontSize: 14 }}>{team ? 'Les demandes à traiter apparaîtront ici.' : 'Vos prochaines demandes apparaîtront ici.'}</Text></View> : <Card>{items.filter((item) => !team || item.status === 'PENDING').map((item, index) => <ListItem key={item.id} index={index}><Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === item.id }} onPress={() => setExpanded(expanded === item.id ? null : item.id)} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '600' }}>{team ? item.fullName : item.subject}</Text><Text style={{ color: c.muted, fontSize: 14 }}>{day(item.startDate)} – {day(item.endDate)}</Text></View><Text style={{ color: c.muted, fontSize: 12 }}>{statuses[item.status]}</Text></Pressable>{expanded === item.id && <View style={{ gap: 8, paddingBottom: 16 }}><Label>{labels[item.kind]} · {item.workDays} jours de travail</Label><Label>{item.letter}</Label>{item.reviewNote && <Label>Réponse des RH : {item.reviewNote}</Label>}{!team && item.status === 'PENDING' && <Button title="Retirer la demande" secondary disabled={busy} onPress={() => confirmAction('Retirer cette demande ?', 'Les RH ne la traiteront pas.', () => void withdraw(item), true)} />}{team && item.status === 'PENDING' && item.userId !== user.id && <><Input label="Note ou motif du refus" value={notes[item.id] ?? ''} onChangeText={(text) => setNotes({ ...notes, [item.id]: text })} multiline /><Button title="Accorder les dates demandées" disabled={busy} onPress={() => confirmAction('Accorder ce congé ?', 'Les dates demandées seront accordées.', () => void decide(item, true))} /><Button title="Refuser" secondary disabled={busy} onPress={() => confirmAction('Refuser cette demande ?', 'Le motif saisi sera transmis.', () => void decide(item, false), true)} /></>}</View>}</ListItem>)}</Card>}
+  async function withdraw(item: Leave) { setBusy(true); try { await api('POST', `/leaves/${item.id}/withdraw`); return () => { setMessage('Demande retirée'); void load(); }; } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); return false; } finally { setBusy(false); } }
+  const [open, setOpen] = useState<Leave | null>(null), [rejecting, setRejecting] = useState(false);
+  const [played, setPlayed] = useState<{ id: number; ok: boolean } | null>(null);
+  /** Décision prise dans la fiche : la fiche se ferme aussitôt, l'animation se joue sur le bouton de la carte. */
+  async function decideFromSheet(l: Leave, approved: boolean) { const after = await decide(l, approved); if (!after) return; setOpen(null); setPlayed({ id: l.id, ok: approved }); setTimeout(() => { setPlayed(null); after(); }, FEEDBACK_MS); }
+  const longDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const period = (l: Leave) => l.startDate === l.endDate ? `le ${longDay(l.startDate)}` : `du ${longDay(l.startDate)} au ${longDay(l.endDate)}`;
+  const tone = (s: Leave['status']) => s === 'PENDING' ? 'warn' as const : s === 'APPROVED' ? 'ok' as const : s === 'REJECTED' ? 'danger' as const : 'neutral' as const;
+  const shown = items?.filter((item) => !team || item.status === 'PENDING') ?? [];
+  const canDecide = (l: Leave) => team && l.status === 'PENDING' && l.userId !== user.id;
+  const accept = async (l: Leave) => (await ask('Accorder ce congé ?', `${labels[l.kind]} de ${l.fullName} ${period(l)}.`, 'Accorder')) ? decide(l, true) : false;
+  const close = (f: false | (() => void)) => f && (() => { setOpen(null); f(); });
+  return <Screen title="Congés" subtitle={team ? 'Demandes à traiter' : 'Vos demandes et leurs décisions'} onRefresh={load}>
+    {manager && <Segmented items={[{ id: 'mine', label: 'Mes demandes' }, { id: 'team', label: `À traiter${pendingCount ? ` · ${pendingCount}` : ''}` }]} value={team ? 'team' : 'mine'} onChange={(v) => { setTeam(v === 'team'); setAsking(false); }} />}
+    {!team && <Button title="Demander un congé" icon="sun" onPress={() => { setError(''); setAsking(true); }} />}
+    <ErrorText text={open || asking ? '' : error} /><Notice text={message} />
+
+    {!items ? <Loading /> : !shown.length ? <Empty icon="calendar" title={team ? 'Rien à traiter' : 'Aucune demande de congé'} text={team ? 'Les demandes à traiter apparaîtront ici.' : 'Vos prochaines demandes apparaîtront ici.'} /> :
+      shown.map((l, i) => <ListItem key={l.id} index={i}><Touch label={`${labels[l.kind]} ${l.fullName}`} onPress={() => { setError(''); setRejecting(false); setOpen(l); }} style={{ backgroundColor: c.surface, borderRadius: 22, padding: 16, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {team ? <Avatar name={l.fullName} size={42} /> : <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' }}><Feather name="sun" size={18} color={c.text2} /></View>}
+          <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 15, fontWeight: '700' }}>{team ? l.fullName : labels[l.kind]}</Text><Text style={{ color: c.muted, fontSize: 12 }}>{team ? `${labels[l.kind]} · ` : ''}{period(l)} · {l.workDays} j</Text></View>
+          <Pill text={statuses[l.status]} tone={tone(l.status)} />
+        </View>
+        <Text style={{ color: c.text2, fontSize: 14, lineHeight: 20 }} numberOfLines={2}><Text style={{ fontWeight: '700', color: c.text }}>{l.subject}</Text>{l.letter ? ` · ${l.letter.replace(/\s+/g, ' ')}` : ''}</Text>
+        {canDecide(l) && <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Button title="Refuser" height={42} secondary feedback="reject" celebrate={played?.id === l.id && !played.ok} onPress={() => { setError(''); setRejecting(true); setOpen(l); }} /></View>
+          <View style={{ flex: 1 }}><Button title="Accorder" height={42} feedback="confirm" celebrate={played?.id === l.id && played.ok} onPress={() => accept(l)} /></View>
+        </View>}
+      </Touch></ListItem>)}
+
+    {/* Détail : lettre complète et décision */}
+    <Sheet visible={!!open} title={open ? `${rejecting ? 'Refuser · ' : ''}${labels[open.kind]}` : ''} onClose={() => setOpen(null)}>{open && <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar name={open.fullName} size={52} /><View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{open.fullName}</Text><Text style={{ color: c.muted }}>{period(open)} · {open.workDays} jour{open.workDays > 1 ? 's' : ''} de travail</Text></View><Pill text={statuses[open.status]} tone={tone(open.status)} /></View>
+      <Card style={{ gap: 8 }}><Text style={{ color: c.muted, fontSize: 12, fontWeight: '700' }}>OBJET</Text><Text style={{ color: c.text, fontWeight: '700' }}>{open.subject}</Text><Text style={{ color: c.muted, fontSize: 12, fontWeight: '700', marginTop: 6 }}>LETTRE</Text><Text style={{ color: c.text2, lineHeight: 21 }}>{open.letter}</Text></Card>
+      {open.reviewNote ? <Card style={{ gap: 6 }}><Text style={{ color: c.muted, fontSize: 12, fontWeight: '700' }}>RÉPONSE DES RH</Text><Text style={{ color: c.text2 }}>{open.reviewNote}</Text></Card> : null}
+      <ErrorText text={error} />
+      {canDecide(open) && (rejecting ? <>
+        {/* Mode refus : seulement le motif et le bouton Refuser */}
+        <Input label="Motif du refus" placeholder="La personne verra ce motif" multiline autoFocus value={notes[open.id] ?? ''} onChangeText={(t) => setNotes({ ...notes, [open.id]: t })} style={{ minHeight: 100 }} />
+        <Button title="Refuser le congé" danger disabled={busy || (notes[open.id] ?? '').trim().length < 3} onPress={async () => { if (await ask('Refuser ce congé ?', `${open.fullName} sera notifié du refus et du motif.`, 'Refuser', true)) await decideFromSheet(open, false); }} />
+        <Pressable accessibilityRole="button" onPress={() => setRejecting(false)} style={{ alignSelf: 'center', padding: 8 }}><Text style={{ color: c.muted, fontWeight: '600' }}>Annuler le refus</Text></Pressable>
+      </> : <>
+        <Input label="Note pour la personne (facultatif)" multiline value={notes[open.id] ?? ''} onChangeText={(t) => setNotes({ ...notes, [open.id]: t })} style={{ minHeight: 90 }} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Button title="Refuser" secondary onPress={() => setRejecting(true)} /></View>
+          <View style={{ flex: 1 }}><Button title="Accorder" disabled={busy} onPress={async () => { if (await ask('Accorder ce congé ?', `${labels[open.kind]} de ${open.fullName} ${period(open)}.`, 'Accorder')) await decideFromSheet(open, true); }} /></View>
+        </View>
+      </>)}
+      {!team && open.status === 'PENDING' && <Button title="Retirer la demande" secondary feedback="delete" onPress={async () => (await ask('Retirer cette demande ?', 'Les RH ne la traiteront pas.', 'Retirer', true)) ? close(await withdraw(open)) : false} />}
+    </>}</Sheet>
+
+    {/* Nouvelle demande */}
+    <Sheet visible={asking} title="Demander un congé" onClose={() => setAsking(false)}>
+      <Text style={{ color: c.text2, fontSize: 13, fontWeight: '600' }}>Type de congé</Text>
+      <Chips items={(Object.keys(labels) as LeaveKind[]).map((k) => ({ id: k, label: labels[k] }))} value={kind} onChange={(k) => { setKind(k); setSubject(`Demande de ${labels[k].toLowerCase()}`); }} />
+      <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Input label="Début (AAAA-MM-JJ)" icon="calendar" value={startDate} onChangeText={setStartDate} maxLength={10} keyboardType="numbers-and-punctuation" /></View><View style={{ flex: 1 }}><Input label="Fin" icon="calendar" value={endDate} onChangeText={setEndDate} maxLength={10} keyboardType="numbers-and-punctuation" /></View></View>
+      <Input label="Objet" value={subject} onChangeText={setSubject} maxLength={150} />
+      <Button title="Utiliser le modèle de lettre" secondary icon="file-text" onPress={async () => { if (!letter || await ask('Remplacer votre texte ?', 'Le modèle remplacera la lettre en cours.', 'Remplacer')) setLetter(letterTemplate(kind, startDate, endDate)); }} />
+      <Input label="Lettre aux RH" multiline value={letter} onChangeText={setLetter} maxLength={5000} />
+      <Text style={{ color: c.muted, fontSize: 12 }}>Relisez et complétez les passages entre crochets avant l’envoi.</Text>
+      <ErrorText text={error} />
+      <Button title="Envoyer la demande" feedback="send" onPress={submit} />
+    </Sheet>
   </Screen>;
 }

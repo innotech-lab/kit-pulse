@@ -6,6 +6,7 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withT
 import type { Notification, NotificationList } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
+import { FEEDBACK_MS, FeedbackIcon } from './feedback';
 import { Loading, Touch, useTheme } from './ui';
 
 const when = (iso: string) => {
@@ -28,7 +29,8 @@ export function NotificationsPanel({ visible, onClose, onNavigate, onUnread }: {
     try { if (!n.readAt) await api('POST', `/notifications/${n.id}/read`); await load(); if (n.link) { onClose(); onNavigate(n.link); } }
     catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); }
   }
-  async function clearRead() { setBusy(true); try { await api('DELETE', '/notifications/read'); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); } }
+  const [trashed, setTrashed] = useState(false);
+  async function clearRead() { setBusy(true); try { await api('DELETE', '/notifications/read'); setTrashed(true); await new Promise((r) => setTimeout(r, FEEDBACK_MS)); setTrashed(false); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); } }
   const readCount = list?.items.filter((n) => n.readAt).length ?? 0;
   async function readAll() { setBusy(true); try { await api('POST', '/notifications/read-all'); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Action impossible'); } finally { setBusy(false); } }
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -40,7 +42,7 @@ export function NotificationsPanel({ visible, onClose, onNavigate, onUnread }: {
             <Text style={{ flex: 1, color: c.text, fontSize: 17, fontWeight: '700' }}>Notifications</Text>
             {!!list?.unread && <View style={{ backgroundColor: c.accentSoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: c.accentInk, fontSize: 12, fontWeight: '700' }}>{list.unread} non lue{list.unread > 1 ? 's' : ''}</Text></View>}
             <Touch label="Tout marquer comme lu" disabled={busy || !list?.unread} onPress={() => void readAll()} style={{ paddingHorizontal: 8, paddingVertical: 6 }}><Text style={{ color: c.accent, fontSize: 13, fontWeight: '700' }}>Tout lire</Text></Touch>
-            <Touch label="Effacer les notifications lues" disabled={busy || !readCount} onPress={() => void clearRead()} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sunken }}><Icon name="trash" size={17} color={c.text2} /></Touch>
+            <Touch label="Effacer les notifications lues" disabled={busy || !readCount} onPress={() => void clearRead()} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sunken }}>{trashed ? <FeedbackIcon kind="delete" color={c.danger} size={20} /> : <Icon name="trash" size={17} color={c.text2} />}</Touch>
           </View>
           {error ? <Text style={{ color: c.danger, paddingHorizontal: 18, paddingBottom: 10 }}>{error}</Text> : null}
           {!list ? <View style={{ padding: 16 }}><Loading rows={2} /></View> : !list.items.length ?
