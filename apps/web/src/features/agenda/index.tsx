@@ -4,7 +4,7 @@ import type { AgendaEvent, AgendaTask, DirectoryEntry, EventKind, TaskStatus } f
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
-import { Button, Field, Icon, IconButton, Modal, Notice, Page, SelectField, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
+import { Button, Field, TimeField, Icon, IconButton, Modal, Notice, Page, SelectField, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
 
 const TASK_STATUS: Record<TaskStatus, string> = { TODO: 'À faire', DOING: 'En cours', BLOCKED: 'Bloquée', DONE: 'Terminée', CANCELLED: 'Annulée' };
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -157,8 +157,8 @@ function AgendaPage() {
         </div>
         <div className="form-row-3">
           <Field label="Jour" type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-          <Field label="Début" type="time" step={300} required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
-          <Field label="Fin" type="time" step={300} required value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
+          <TimeField label="Début" required value={form.start} onChange={(v) => setForm({ ...form, start: v })} />
+          <TimeField label="Fin" required value={form.end} onChange={(v) => setForm({ ...form, end: v })} />
         </div>
         <Field label="Lieu" hint="Facultatif" maxLength={160} placeholder="Ex. salle 2, terrain Kinindo" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
         {error && <Notice tone="danger">{error}</Notice>}

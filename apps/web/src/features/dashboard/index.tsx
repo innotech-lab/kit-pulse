@@ -4,7 +4,7 @@ import type { AttendanceDay, PersonReport } from '@kit-pulse/contracts';
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
-import { Avatar, Button, Card, IconButton, Modal, DayLine, Empty, Loading, Notice, Page, Stat, Tag, useAutoRefresh } from '../../ui/components.tsx';
+import { Avatar, Button, Card, IconButton, Modal, DayLine, Empty, Loading, Notice, Page, Stat, Tag, useAutoRefresh, formatDuration } from '../../ui/components.tsx';
 
 type Period = 'day' | 'week' | 'month' | 'recap';
 interface PresentNow { userId: number; fullName: string; present: boolean; firstIn: string | null; lastPunchAt: string | null }
@@ -19,11 +19,11 @@ function range(p: Period, anchor: string) {
   return { from: iso(new Date(a.getFullYear(), a.getMonth(), 1)), to: cap(iso(new Date(a.getFullYear(), a.getMonth() + 1, 0))) };
 }
 const monthLabel = (d: string) => { const l = new Date(`${d}T12:00:00`).toLocaleDateString('fr', { month: 'long', year: 'numeric' }); return l.charAt(0).toUpperCase() + l.slice(1); };
-const fmtMinutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
+const fmtMinutes = formatDuration;
 const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr', { weekday: 'short', day: 'numeric' }).replace('.', '');
 const hhmm = (s: string) => new Date(s).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
 const pctOf = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-const overtime = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+const overtime = formatDuration;
 
 /* Moment : presence de l'equipe jour par jour. Une barre empilee par jour, l'accent porte "a l'heure". */
 const SERIES = [
@@ -81,7 +81,7 @@ function PersonPanel({ person, days, onClose }: { person: PersonReport; days: At
         <DayLine early={d.minutesEarly} after={d.minutesAfter} firstIn={d.firstIn} lastOut={d.lastOut} late={d.status === 'LATE'} now={d.status === 'PENDING'} />
         <span className="week-times mono">{d.firstIn ? hhmm(d.firstIn) : '--:--'} – {d.lastOut ? hhmm(d.lastOut) : d.missingOut ? 'oubli' : '--:--'}</span>
         <Tag tone={d.status === 'LEAVE' ? 'accent' : d.status === 'PRESENT' ? 'ok' : d.status === 'LATE' ? 'warn' : d.status === 'ABSENT' ? (d.justified ? 'neutral' : 'danger') : 'neutral'}>
-          {d.status === 'PRESENT' ? 'À l’heure' : d.status === 'LATE' ? `Retard ${d.minutesLate} min${d.justified ? ' · justifié' : ''}` : d.status === 'ABSENT' ? (d.justified ? 'Absence justifiée' : 'Absent') : d.status === 'LEAVE' ? 'En congé' : 'À venir'}
+          {d.status === 'PRESENT' ? 'À l’heure' : d.status === 'LATE' ? `Retard ${formatDuration(d.minutesLate)}${d.justified ? ' · justifié' : ''}` : d.status === 'ABSENT' ? (d.justified ? 'Absence justifiée' : 'Absent') : d.status === 'LEAVE' ? 'En congé' : 'À venir'}
         </Tag>
       </div>)}</div>}
   </Modal>;
@@ -243,7 +243,7 @@ function DashboardPage() {
         {detail === 'present' ? !now ? <Loading /> : now.length === 0 ? <Empty title="Aucun compte actif" /> : <>
           {presentNow.length === 0 && <Empty title="Aucune personne présente actuellement" />}
           <ul className="people">{[...now].sort((a, b) => Number(b.present) - Number(a.present) || a.fullName.localeCompare(b.fullName)).map((p) => <li key={p.userId} className={p.present ? undefined : 'muted'}><Avatar name={p.fullName} /><div><strong>{p.fullName}</strong><small>{p.present ? (p.firstIn ? `Arrivé à ${hhmm(p.firstIn)}` : 'Présent') : p.lastPunchAt ? `Parti à ${hhmm(p.lastPunchAt)}` : 'Absent actuellement'}</small></div></li>)}</ul>
-        </> : !days || !reports ? <Loading /> : detailDays.length === 0 ? <Empty title={detail === 'late' ? 'Aucun retard sur cette période' : 'Aucune absence non justifiée sur cette période'} /> : <ul className="feature-list">{detailDays.map((d) => <li key={`${d.userId}-${d.workDate}`}><div className="feature-actions"><Avatar name={names.get(d.userId) ?? `Compte ${d.userId}`} /><strong>{names.get(d.userId) ?? `Compte ${d.userId}`}</strong><span>{short(d.workDate)}</span>{detail === 'late' ? <><span>{d.minutesLate} min</span><Tag tone={d.justified ? 'ok' : 'warn'}>{d.justified ? 'Justifié' : 'Non justifié'}</Tag></> : d.justificationStatus === 'PENDING' && <Tag tone="accent">Justification en attente</Tag>}</div></li>)}</ul>}
+        </> : !days || !reports ? <Loading /> : detailDays.length === 0 ? <Empty title={detail === 'late' ? 'Aucun retard sur cette période' : 'Aucune absence non justifiée sur cette période'} /> : <ul className="feature-list">{detailDays.map((d) => <li key={`${d.userId}-${d.workDate}`}><div className="feature-actions"><Avatar name={names.get(d.userId) ?? `Compte ${d.userId}`} /><strong>{names.get(d.userId) ?? `Compte ${d.userId}`}</strong><span>{short(d.workDate)}</span>{detail === 'late' ? <><span>{formatDuration(d.minutesLate)}</span><Tag tone={d.justified ? 'ok' : 'warn'}>{d.justified ? 'Justifié' : 'Non justifié'}</Tag></> : d.justificationStatus === 'PENDING' && <Tag tone="accent">Justification en attente</Tag>}</div></li>)}</ul>}
       </Modal>
 
       <Card title="Bilan par personne" meta="Cliquez sur une personne pour ouvrir sa fiche">

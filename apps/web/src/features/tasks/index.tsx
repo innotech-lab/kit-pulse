@@ -3,7 +3,7 @@ import type { Availability, Task, TaskPriority, TaskStatus } from '@kit-pulse/co
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
-import { Button, Card, Empty, Field, Loading, Modal, Notice, Page, SelectField, Tag, TextArea, availabilityLabel, useAutoRefresh } from '../../ui/components.tsx';
+import { Button, Card, Empty, Field, TimeField, Loading, Modal, Notice, Page, SelectField, Tag, TextArea, availabilityLabel, useAutoRefresh } from '../../ui/components.tsx';
 import { canAssignTasks, canSubmitAssignment, isVisibleTask, statusForProgress } from './model.ts';
 import { apiErrorMessage, isDevelopmentNotImplemented } from '../team/feedback.ts';
 
@@ -128,8 +128,8 @@ function TasksPage() {
             <SelectField label="Priorité" value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>{(["LOW", "NORMAL", "HIGH", "URGENT"] as const).map((p) => <option key={p} value={p}>{priorityLabel[p]}</option>)}</SelectField>
           </div>
           <fieldset className="task-slot"><legend>Créneau dans l’agenda <small>facultatif</small></legend>
-            <Field label="De" type="time" step={300} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-            <Field label="À" type="time" step={300} value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+            <TimeField label="De" optional value={startTime} onChange={setStartTime} />
+            <TimeField label="À" optional value={endTime} onChange={setEndTime} />
             <small>{startTime && endTime ? `Placée de ${startTime} à ${endTime} dans l’agenda${dueDate && dueDate !== workDate ? ', chaque jour jusqu’à l’échéance' : ''}` : 'Sans créneau, la tâche s’affiche en haut de la journée dans l’agenda'}</small>
           </fieldset>
           {canAssign && <label className="field">Pour<select value={assigneeId} onChange={(e) => setAssigneeId(Number(e.target.value))}><option value={user?.id}>Moi</option>{people.filter((p) => p.userId !== user?.id).map((p) => <option key={p.userId} value={p.userId}>{p.fullName} · {availabilityLabel(p.status)}{peopleDemo ? " (démo)" : ""}</option>)}</select><small>{peopleDemo ? "Choix fictifs : l’attribution à une autre personne est désactivée en attendant l’annuaire réel" : "La disponibilité actuelle s’affiche à côté de chaque nom"}</small></label>}

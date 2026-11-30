@@ -693,3 +693,8 @@ textarea.letter-body:focus { outline: none; }
 .cal-legend-task { display: inline-grid; place-items: center; width: 16px; height: 12px; border: 1.5px dashed var(--line-strong); border-radius: 3px; background: var(--surface); color: var(--text-2); }
 .cal-legend-task svg { width: 8px; height: 8px; }
 .cal-hint > span:last-child { margin-left: auto; }
+
+/* Heure en 24 h (deux listes : heures et minutes) */
+.time-field { display: flex; align-items: center; gap: 6px; }
+.time-field select { flex: 1; min-width: 64px; }
+.time-field b { font-weight: 500; color: var(--text-2); }

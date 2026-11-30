@@ -85,6 +85,24 @@ export function Field({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElemen
     </button>
   </span>{hint && <small>{hint}</small>}</label>;
 }
+/** Duree lisible : « 30 min », puis « 3 h 06 » au-dela d'une heure. */
+export const formatDuration = (minutes: number) => { const m = Math.max(0, Math.round(minutes)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+
+/** Heure en 24 h, toujours (le champ natif du navigateur affiche AM/PM selon la langue de Windows). */
+export function TimeField({ label, value, onChange, required, optional, step = 5, hint }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; optional?: boolean; step?: number; hint?: string }) {
+  const [h, m] = value ? value.split(':') : ['', ''];
+  const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+  const minutes = Array.from({ length: 60 / step }, (_, i) => String(i * step).padStart(2, '0'));
+  if (m && !minutes.includes(m)) minutes.push(m), minutes.sort();
+  const set = (nh: string, nm: string) => onChange(nh === '' ? '' : `${nh}:${nm || '00'}`);
+  return <div className="field" role="group" aria-label={label}>{label}
+    <span className="time-field">
+      <select aria-label={`${label} : heure`} required={required} value={h} onChange={(e) => set(e.target.value, m!)}>{(optional || !value) && <option value="">--</option>}{hours.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <b>h</b>
+      <select aria-label={`${label} : minutes`} required={required} disabled={!h} value={m} onChange={(e) => set(h!, e.target.value)}>{!h && <option value="">--</option>}{minutes.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+    </span>{hint && <small>{hint}</small>}</div>;
+}
+
 export const SelectField = ({ label, children, ...p }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) =>
   <label className="field">{label}<select {...p}>{children}</select></label>;
 export const TextArea = ({ label, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) =>

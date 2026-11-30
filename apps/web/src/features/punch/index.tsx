@@ -6,7 +6,7 @@ import { defaultDeviceLabel, proveDevice } from '../../core/device.ts';
 import { useHeadPose, type HeadPose } from '../../ui/headPose.ts';
 import { useSession } from '../../core/session.tsx';
 import type { Feature } from '../../core/feature.ts';
-import { Clock, Button, Card, Icon, Modal, useConfirm, DayLine, DayScale, Empty, Loading, Notice, Page, Tag, minutesOf, useAutoRefresh } from '../../ui/components.tsx';
+import { Clock, formatDuration, Button, Card, Icon, Modal, useConfirm, DayLine, DayScale, Empty, Loading, Notice, Page, Tag, minutesOf, useAutoRefresh } from '../../ui/components.tsx';
 
 type Step = 'device' | 'geo' | 'send' | 'saved';
 const STEPS: { key: Step; label: string }[] = [
@@ -150,7 +150,7 @@ function PunchPage() {
     if (type === 'OUT') {
       const since = firstIn ? Math.round((Date.now() - new Date(firstIn).getTime()) / 60_000) : null;
       const recent = since !== null && since < 30;
-      if (!(await confirm({ title: 'Pointer votre départ maintenant ?', message: recent ? `Attention : vous avez pointé votre arrivée il y a ${since} min.` : 'Votre journée sera marquée comme terminée à cette heure.', confirmLabel: 'Pointer mon départ', danger: recent }))) return;
+      if (!(await confirm({ title: 'Pointer votre départ maintenant ?', message: recent ? `Attention : vous avez pointé votre arrivée il y a ${formatDuration(since)}.` : 'Votre journée sera marquée comme terminée à cette heure.', confirmLabel: 'Pointer mon départ', danger: recent }))) return;
       void send('OUT'); return;
     }
     if (isReturn) { void send('IN'); return; }
@@ -223,7 +223,7 @@ function PunchPage() {
             <p className="muted">
               {!today ? 'Lecture de vos pointages…'
                 : !firstIn ? 'Pas encore pointé aujourd’hui'
-                : next === 'OUT' ? `Arrivé à ${hhmm(firstIn)}${late ? ` · ${minutesOf(firstIn) - 8 * 60} min de retard` : ' · à l’heure'}`
+                : next === 'OUT' ? `Arrivé à ${hhmm(firstIn)}${late ? ` · ${formatDuration(minutesOf(firstIn) - 8 * 60)} de retard` : ' · à l’heure'}`
                 : `Journée terminée à ${hhmm(lastOut ?? firstIn)}`}
             </p>
           </div>
@@ -284,7 +284,7 @@ function PunchPage() {
               <span className="week-day">{dayName(d.workDate)}</span>
               <DayLine early={d.minutesEarly} after={d.minutesAfter} firstIn={d.firstIn} lastOut={d.lastOut} late={d.status === 'LATE'} now={d.status === 'PENDING'} />
               <span className="week-times mono">{d.firstIn ? hhmm(d.firstIn) : '--:--'} – {d.lastOut ? hhmm(d.lastOut) : d.missingOut ? 'oubli' : '--:--'}</span>
-              <Tag tone={DAY_TAG[d.status].tone}>{DAY_TAG[d.status].label}{d.status === 'LATE' ? ` ${d.minutesLate} min` : ''}</Tag>
+              <Tag tone={DAY_TAG[d.status].tone}>{DAY_TAG[d.status].label}{d.status === 'LATE' ? ` ${formatDuration(d.minutesLate)}` : ''}</Tag>
             </div>)}</div>}
         </Card>
         <Card title="Pointages du jour" meta={today ? `${today.punches.length}` : undefined}>

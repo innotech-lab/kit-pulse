@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { FaceStatus, Role, User } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
-import { Button, Card, Empty, Field, Loading, Modal, Notice, Page, SelectField, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
+import { Button, Card, Empty, Field, TimeField, Loading, Modal, Notice, Page, SelectField, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
 import { FaceEnrollment } from './FaceEnrollment.tsx';
 import { WebDevices } from './WebDevices.tsx';
 
@@ -112,7 +112,7 @@ function AdminPage() {
     {tab === 'schedule' ? <Card title="Horaires de travail">
       {loading ? <Loading /> : <form className="grid" onSubmit={(e) => void saveSchedule(e)}>
         {variedSchedule && <Notice tone="warn">Les horaires actuels diffèrent selon les jours. L'enregistrement les uniformisera.</Notice>}
-        <div className="grid grid-2"><Field label="Début de journée" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} /><Field label="Fin de journée" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} /><Field label="Tolérance de retard en minutes" type="number" min={0} max={120} required value={grace} onChange={(e) => setGrace(Number(e.target.value))} /></div>
+        <div className="grid grid-2"><TimeField label="Début de journée" required value={startTime} onChange={setStartTime} /><TimeField label="Fin de journée" required value={endTime} onChange={setEndTime} /><Field label="Tolérance de retard en minutes" type="number" min={0} max={120} required value={grace} onChange={(e) => setGrace(Number(e.target.value))} /></div>
         <fieldset><legend>Jours travaillés</legend><div className="feature-actions">{['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((label, i) => <label key={label}><input type="checkbox" checked={weekdays.includes(i + 1)} onChange={(e) => setWeekdays((old) => e.target.checked ? [...old, i + 1].sort() : old.filter((n) => n !== i + 1))} /> {label}</label>)}</div></fieldset>
         <Notice>Retard à partir de {timeAfterGrace(1)} · Absent si aucun pointage à {timeAfterGrace(0)} passé · Heures sup avant {startTime} et après {endTime} (au-delà de 15 min)</Notice>
         <div className="feature-actions"><Button type="submit" disabled={saving}>Enregistrer</Button></div>
