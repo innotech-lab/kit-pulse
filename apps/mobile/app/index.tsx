@@ -13,6 +13,7 @@ import { Dashboard } from '../src/Dashboard';
 import { Leaves } from '../src/Leaves';
 import { Punch } from '../src/Punch';
 import { TabBar } from '../src/TabBar';
+import { UpdateBanner } from '../src/UpdateBanner';
 import { Admin } from '../src/Admin';
 import { STATUS_COLOR, STATUS_LABEL, Team } from '../src/Team';
 import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel';
@@ -137,4 +138,4 @@ function Home() {
     </Sheet>
   </View>;
 }
-export default function Index() { return <SafeAreaProvider><ThemeProvider><View style={{ flex: 1, backgroundColor: '#f3f3f7' }}><SessionProvider><Home /></SessionProvider></View></ThemeProvider></SafeAreaProvider>; }
+export default function Index() { return <SafeAreaProvider><ThemeProvider><View style={{ flex: 1, backgroundColor: '#f3f3f7' }}><SessionProvider><Home /></SessionProvider><UpdateBanner /></View></ThemeProvider></SafeAreaProvider>; }
