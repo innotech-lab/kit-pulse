@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "KIT-Pulse",
+    "slug": "kit-pulse-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "kitpulse",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Autorisez la cam?ra pour prendre votre photo de pointage."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Autorisez la position pour v?rifier votre pr?sence au KiT Hub."
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "permissions": [
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    }
+  }
+}
