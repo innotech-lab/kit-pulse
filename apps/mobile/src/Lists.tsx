@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import type { ActivityReport, AgendaEvent, AgendaTask, AttendanceDay, Notification, NotificationList, PersonReport, Task, User } from '@kit-pulse/contracts';
 import { api } from './api';
-import { Button, Card, ErrorText, Label, Loading, Screen, Title } from './ui';
+import { Button, Card, ErrorText, Label, ListItem, Loading, Screen, Title, useTheme } from './ui';
 import { day, duration, isoDay, shiftDate, time } from './time';
 
 function useLoader<T>(path: string) {
@@ -22,11 +22,12 @@ export function Dashboard({ user }: { user: User }) {
 }
 
 export function Tasks() {
+  const c = useTheme(), [expanded, setExpanded] = useState<number | null>(null);
   const now = new Date(), from = `${now.getFullYear()}-01-01`, to = `${now.getFullYear()}-12-31`;
   const { value, error, setError, load } = useLoader<Task[]>(`/tasks/me?from=${from}&to=${to}`);
   const [drafts, setDrafts] = useState<Record<number, number>>({}), [busy, setBusy] = useState<number | null>(null);
   async function save(t: Task) { const progress = drafts[t.id] ?? t.progress; setBusy(t.id); setError(''); try { await api('POST', `/tasks/${t.id}/progress`, { progress, status: progress === 100 ? 'DONE' : progress > 0 ? 'DOING' : 'TODO', note: null }); setDrafts((old) => { const next = { ...old }; delete next[t.id]; return next; }); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); } finally { setBusy(null); } }
-  return <Screen title="Mes tâches" subtitle="Progression de votre travail"><Button title="Actualiser" secondary onPress={() => void load()} /><ErrorText text={error} />{!value ? <Loading /> : value.length === 0 ? <Card><Label muted>Aucune tâche pour cette période</Label></Card> : value.map((t) => { const n = drafts[t.id] ?? t.progress; return <Card key={t.id}><Title>{t.title}</Title><Label muted>{status[t.status]} · {day(t.workDate)}{t.dueDate ? ` · échéance ${day(t.dueDate)}` : ''}</Label>{t.description && <Label>{t.description}</Label>}<Label>Progression : {n} %</Label><View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Button title="− 10 %" secondary disabled={t.status === 'CANCELLED' || busy !== null || n <= 0} onPress={() => setDrafts({ ...drafts, [t.id]: Math.max(0, n - 10) })} /></View><View style={{ flex: 1 }}><Button title="+ 10 %" secondary disabled={t.status === 'CANCELLED' || busy !== null || n >= 100} onPress={() => setDrafts({ ...drafts, [t.id]: Math.min(100, n + 10) })} /></View></View>{drafts[t.id] !== undefined && <Button title={busy === t.id ? 'Enregistrement…' : 'Enregistrer la progression'} disabled={busy !== null} onPress={() => void save(t)} />}</Card>; })}</Screen>;
+  return <Screen title="Mes tâches" subtitle="Progression de votre travail" onRefresh={load}><ErrorText text={error} />{!value ? <Loading /> : value.length === 0 ? <Label muted>Aucune tâche pour cette période</Label> : <Card>{value.map((t, index) => { const n = drafts[t.id] ?? t.progress; return <ListItem key={t.id} index={index}><Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === t.id }} onPress={() => setExpanded(expanded === t.id ? null : t.id)} style={{ minHeight: 56, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1, gap: 4 }}><Text style={{ color: c.text, fontWeight: '600' }}>{t.title}</Text><Text style={{ color: c.muted, fontSize: 14 }}>{day(t.workDate)}{t.dueDate ? ` · échéance ${day(t.dueDate)}` : ''}</Text></View><Text style={{ color: c.muted, fontSize: 12 }}>{status[t.status]} · {n} %</Text></Pressable>{expanded === t.id && <View style={{ gap: 8, paddingBottom: 16 }}>{t.description && <Label>{t.description}</Label>}<View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Button title="− 10 %" secondary disabled={t.status === 'CANCELLED' || busy !== null || n <= 0} onPress={() => setDrafts({ ...drafts, [t.id]: Math.max(0, n - 10) })} /></View><View style={{ flex: 1 }}><Button title="+ 10 %" secondary disabled={t.status === 'CANCELLED' || busy !== null || n >= 100} onPress={() => setDrafts({ ...drafts, [t.id]: Math.min(100, n + 10) })} /></View></View>{drafts[t.id] !== undefined && <Button title={busy === t.id ? 'Enregistrement…' : 'Enregistrer la progression'} disabled={busy !== null} onPress={() => void save(t)} />}</View>}</ListItem>; })}</Card>}</Screen>;
 }
 
 export function Agenda({ user }: { user: User }) {

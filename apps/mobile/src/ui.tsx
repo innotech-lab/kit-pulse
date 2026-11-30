@@ -1,6 +1,6 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type TextInputProps } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type TextInputProps } from 'react-native';
+import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const light = { bg: '#f5f8fa', surface: '#ffffff', text: '#17232c', muted: '#536673', line: '#d8e3e8', accent: '#2aaee8', onAccent: '#082432', danger: '#a3332d', soft: '#e6f6fc' };
 const dark = { bg: '#10191e', surface: '#1b282f', text: '#eff7f9', muted: '#b1c2ca', line: '#354952', accent: '#2aaee8', onAccent: '#082432', danger: '#ffaaa2', soft: '#203e4b' };
@@ -8,10 +8,12 @@ type Palette = typeof light;
 const Theme = createContext<Palette>(light);
 export function ThemeProvider({ children }: { children: ReactNode }) { const scheme = useColorScheme(); return <Theme.Provider value={scheme === 'dark' ? dark : light}>{children}</Theme.Provider>; }
 export const useTheme = () => useContext(Theme);
-export function Screen({ title, subtitle, children, right }: { title: string; subtitle?: string; children: ReactNode; right?: ReactNode }) {
+export function Screen({ title, subtitle, children, right, onRefresh }: { title: string; subtitle?: string; children: ReactNode; right?: ReactNode; onRefresh?: () => Promise<void> }) {
   const c = useTheme();
-  return <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled"><View style={styles.heading}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: '600' }}>{title}</Text>{subtitle && <Text style={{ color: c.muted, fontSize: 14, marginTop: 4 }}>{subtitle}</Text>}</View>{right}</View>{children}</ScrollView>;
+  const [refreshing, setRefreshing] = useState(false);
+  return <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48, width: '100%', maxWidth: 480, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void onRefresh().finally(() => setRefreshing(false)); }} /> : undefined}><View style={styles.heading}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: '600' }}>{title}</Text>{subtitle && <Text style={{ color: c.muted, fontSize: 14, marginTop: 4 }}>{subtitle}</Text>}</View>{right}</View>{children}</ScrollView>;
 }
+export function ListItem({ index, children }: { index: number; children: ReactNode }) { return <Animated.View entering={FadeInDown.duration(200).delay(index * 30).easing(Easing.out(Easing.quad)).reduceMotion(ReduceMotion.System).withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })}>{children}</Animated.View>; }
 export function Card({ children }: { children: ReactNode }) { const c = useTheme(); return <View style={{ backgroundColor: c.surface, borderColor: c.line, borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 }}>{children}</View>; }
 export function Label({ children, muted = false }: { children: ReactNode; muted?: boolean }) { const c = useTheme(); return <Text style={{ color: muted ? c.muted : c.text, lineHeight: 21 }}>{children}</Text>; }
 export function Title({ children }: { children: ReactNode }) { const c = useTheme(); return <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>{children}</Text>; }
