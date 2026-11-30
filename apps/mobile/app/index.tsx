@@ -27,7 +27,7 @@ const roles: Record<User['role'], string> = { ADMIN: 'Administrateur', HR: 'Ress
 function pagesFor(user: User): Page[] {
   const mine: Page[] = user.role === 'ADMIN' ? [] : ['pointage', 'tasks', 'attendance'];
   const manager: Page[] = user.role === 'ADMIN' || user.role === 'HR' ? ['arrivees', 'reviews', 'reviews_team', 'presences'] : [];
-  return [...(user.role === 'ADMIN' ? ['dashboard' as Page] : mine), ...(user.role !== 'MEMBER' && user.role !== 'ADMIN' ? ['dashboard' as Page] : []), 'agenda', 'conges', 'equipe', 'activity', 'notifications', ...(user.role === 'MEMBER' ? ['reviews' as Page] : []), ...manager, ...(user.role === 'ADMIN' ? ['admin' as Page] : [])];
+  return [...(user.role === 'ADMIN' ? ['dashboard' as Page] : mine), ...(user.role !== 'MEMBER' && user.role !== 'ADMIN' ? ['dashboard' as Page] : []), 'agenda', 'conges', 'equipe', 'activity', 'notifications', ...(user.role === 'MEMBER' || user.role === 'COORDINATOR' ? ['reviews' as Page] : []), ...manager, ...(user.role === 'ADMIN' ? ['admin' as Page] : [])];
 }
 function Home() {
   const { user, ready, logout } = useSession();
@@ -68,7 +68,8 @@ function Home() {
   const pages = pagesFor(user);
   // Barre du bas : 5 icônes, celle du milieu en bouton rond qui dépasse.
   // RH : elle pointe elle-même → « Mon pointage » au centre, tableau de bord en bouton flottant. Admin : tableau de bord au centre.
-  const hr = user.role === 'HR';
+  // RH et coordination pointent elles-mêmes : tableau de bord en bouton flottant.
+  const hr = user.role === 'HR' || user.role === 'COORDINATOR';
   const tabs: { page: Page; icon: IconName }[] = manager
     ? [{ page: 'arrivees', icon: 'user-check' }, { page: 'reviews_team', icon: 'file-text' }, hr ? { page: 'pointage', icon: 'clock' } : { page: 'dashboard', icon: 'grid' }, { page: 'conges', icon: 'sun' }, { page: 'agenda', icon: 'calendar' }]
     : [{ page: 'tasks', icon: 'check-square' }, { page: 'reviews', icon: 'file-text' }, { page: 'pointage', icon: 'clock' }, { page: 'conges', icon: 'sun' }, { page: 'agenda', icon: 'calendar' }];
