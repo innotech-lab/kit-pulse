@@ -26,7 +26,8 @@
         {
           "color": "#5a3fd1"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "ios": {
       "supportsTablet": true

@@ -5,6 +5,8 @@ import type { ActivityReport, AgendaEvent, AgendaTask, AttendanceDay, Notificati
 import { api } from './api';
 import { Button, Card, ErrorText, Label, ListItem, Loading, Screen, Title, useTheme } from './ui';
 import { day, duration, isoDay, shiftDate, time } from './time';
+import { shareRecapPdf } from './recapPdf';
+import { useSession } from './Auth';
 
 function useLoader<T>(path: string) {
   const [value, setValue] = useState<T | null>(null), [error, setError] = useState('');
@@ -48,8 +50,11 @@ export function Agenda({ user }: { user: User }) {
 
 export function Activity() {
   const end = new Date(), start = new Date(end.getFullYear(), end.getMonth(), 1), from = isoDay(start), to = isoDay(end);
-  const { value, error, load } = useLoader<ActivityReport>(`/reports/activity?from=${from}&to=${to}`);
-  return <Screen onRefresh={load} title="Récap d’activité" subtitle={`${day(from)} – ${day(to)}`}><ErrorText text={error} />{!value ? <Loading /> : <><Card><Title>Ma présence</Title><Label>{value.attendance.presentDays} / {value.attendance.expectedDays} jours présents</Label><Label>{duration(value.attendance.workedMinutes)} de présence · {duration(value.attendance.overtimeMinutes)} d’heures sup</Label><Label>{value.attendance.lateDays} retards · {value.attendance.absentDays} absences · {value.attendance.leaveDays} jours de congé</Label></Card><Card><Title>Tâches terminées · {value.done.length}</Title>{value.done.length ? value.done.map((t) => <Label key={t.id}>{t.title}</Label>) : <Label muted>Aucune tâche terminée</Label>}</Card><Card><Title>Tâches en cours · {value.open.length}</Title>{value.open.length ? value.open.map((t) => <Label key={t.id}>{t.title} · {t.progress} %</Label>) : <Label muted>Aucune tâche en cours</Label>}</Card><Card><Title>Événements · {value.events.length}</Title>{value.events.length ? value.events.map((e) => <Label key={e.id}>{day(isoDay(new Date(e.startsAt)))} · {time(e.startsAt)} · {e.title}</Label>) : <Label muted>Aucun événement</Label>}</Card></>}</Screen>;
+  const { value, error, setError, load } = useLoader<ActivityReport>(`/reports/activity?from=${from}&to=${to}`);
+  const { user } = useSession(), [exporting, setExporting] = useState(false);
+  const label = `de ${start.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`;
+  return <Screen onRefresh={load} title="Récap d’activité" subtitle={`${day(from)} – ${day(to)}`}><ErrorText text={error} />
+    {value && <Button title={exporting ? 'Préparation du PDF…' : 'Exporter en PDF'} icon="download" secondary disabled={exporting} onPress={() => { setExporting(true); void shareRecapPdf(value, label, user?.fullName ?? 'KIT-Pulse').catch((e: Error) => setError(`Export impossible : ${e.message}`)).finally(() => setExporting(false)); }} />}{!value ? <Loading /> : <><Card><Title>Ma présence</Title><Label>{value.attendance.presentDays} / {value.attendance.expectedDays} jours présents</Label><Label>{duration(value.attendance.workedMinutes)} de présence · {duration(value.attendance.overtimeMinutes)} d’heures sup</Label><Label>{value.attendance.lateDays} retards · {value.attendance.absentDays} absences · {value.attendance.leaveDays} jours de congé</Label></Card><Card><Title>Tâches terminées · {value.done.length}</Title>{value.done.length ? value.done.map((t) => <Label key={t.id}>{t.title}</Label>) : <Label muted>Aucune tâche terminée</Label>}</Card><Card><Title>Tâches en cours · {value.open.length}</Title>{value.open.length ? value.open.map((t) => <Label key={t.id}>{t.title} · {t.progress} %</Label>) : <Label muted>Aucune tâche en cours</Label>}</Card><Card><Title>Événements · {value.events.length}</Title>{value.events.length ? value.events.map((e) => <Label key={e.id}>{day(isoDay(new Date(e.startsAt)))} · {time(e.startsAt)} · {e.title}</Label>) : <Label muted>Aucun événement</Label>}</Card></>}</Screen>;
 }
 
 export function PresenceHistory({ team = false }: { team?: boolean }) {

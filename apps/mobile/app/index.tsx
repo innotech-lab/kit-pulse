@@ -64,13 +64,15 @@ function Home() {
   const manager = user.role === 'ADMIN' || user.role === 'HR';
   const pages = pagesFor(user);
   // Barre du bas : 5 icônes, celle du milieu en bouton rond qui dépasse.
+  // RH : elle pointe elle-même → « Mon pointage » au centre, tableau de bord en bouton flottant. Admin : tableau de bord au centre.
+  const hr = user.role === 'HR';
   const tabs: { page: Page; icon: IconName }[] = manager
-    ? [{ page: 'arrivees', icon: 'user-check' }, { page: 'reviews_team', icon: 'file-text' }, { page: 'dashboard', icon: 'grid' }, { page: 'conges', icon: 'sun' }, { page: 'agenda', icon: 'calendar' }]
+    ? [{ page: 'arrivees', icon: 'user-check' }, { page: 'reviews_team', icon: 'file-text' }, hr ? { page: 'pointage', icon: 'clock' } : { page: 'dashboard', icon: 'grid' }, { page: 'conges', icon: 'sun' }, { page: 'agenda', icon: 'calendar' }]
     : [{ page: 'tasks', icon: 'check-square' }, { page: 'reviews', icon: 'file-text' }, { page: 'pointage', icon: 'clock' }, { page: 'conges', icon: 'sun' }, { page: 'agenda', icon: 'calendar' }];
   const visibleTabs = tabs.filter((t) => pages.includes(t.page));
   const home = tabs[2]!.page;
   const current = page && pages.includes(page) ? page : pages.includes(home) ? home : pages[0]!;
-  const others = pages.filter((p) => !visibleTabs.some((t) => t.page === p) && p !== 'notifications');
+  const others = pages.filter((p) => !visibleTabs.some((t) => t.page === p) && p !== 'notifications' && !(hr && p === 'dashboard'));
   function go(p: Page) { setPage(p); setLogoutError(''); setProfile(false); void refreshUnread(); }
   nav.current = (link: string) => navigate(link);
   function navigate(link: string) {
@@ -103,14 +105,14 @@ function Home() {
   return <View style={{ flex: 1, backgroundColor: c.bg }}>
     {/* En-tête : profil à gauche, notifications à droite */}
     <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: c.bg }}>
-      <Touch label="Mon compte" onPress={() => setProfile(true)} style={{ borderRadius: 24 }}><Avatar name={user.fullName} size={44} /></Touch>
+      <IconButton icon="user" label="Mon compte" onPress={() => setProfile(true)} />
       <View style={{ flex: 1 }} />
       <IconButton icon="bell" label="Notifications" badge={unread} onPress={() => setBell(true)} />
     </View>
     <ListItem style={{ flex: 1 }} key={current} index={0}>{content}</ListItem>
     {logoutError ? <View style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 12) + 96 }}><Notice text={logoutError} tone="danger" /></View> : null}
 
-    <TabBar bottom={Math.max(insets.bottom, 12)} current={current} onSelect={(k) => go(k as Page)} tabs={visibleTabs.map((t, i) => ({ key: t.page, icon: t.icon, label: labels[t.page], count: count(t.page), center: i === 2 && t.page === home }))} />
+    <TabBar bottom={Math.max(insets.bottom, 12)} floating={hr && pages.includes('dashboard') ? { key: 'dashboard', icon: 'grid', label: 'Tableau de bord' } : undefined} current={current} onSelect={(k) => go(k as Page)} tabs={visibleTabs.map((t, i) => ({ key: t.page, icon: t.icon, label: labels[t.page], count: count(t.page), center: i === 2 && t.page === home }))} />
 
     <NotificationPeek item={peek} onClose={() => setPeek(null)} onOpen={(n) => { setPeek(null); void api('POST', `/notifications/${n.id}/read`).catch(() => {}).finally(() => void refreshUnread()); if (n.link) navigate(n.link); }} />
     <NotificationsPanel visible={bell} onClose={() => setBell(false)} onNavigate={navigate} onUnread={setUnread} />

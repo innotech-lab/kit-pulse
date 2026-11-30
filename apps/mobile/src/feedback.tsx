@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Alert, Text, View, type TextStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 export type Feedback = 'confirm' | 'reject' | 'delete' | 'send';
 /** Durée totale de l'animation avant de rendre la main (fermer la fiche, recharger la liste). */
@@ -19,13 +19,15 @@ export function ask(title: string, message: string, confirmLabel = 'Confirmer', 
   ], { cancelable: true, onDismiss: () => resolve(false) }));
 }
 
-export function FeedbackIcon({ kind, color, size = 30 }: { kind: Feedback; color: string; size?: number }) {
+/** quick : l'icône remplace l'anneau de chargement (les lettres sont déjà parties), elle arrive donc tout de suite. */
+export function FeedbackIcon({ kind, color, size = 30, quick = false }: { kind: Feedback; color: string; size?: number; quick?: boolean }) {
+  const q = quick ? 380 : 0;
   const pop = useSharedValue(0), a = useSharedValue(24), b = useSharedValue(24), lid = useSharedValue(0), fly = useSharedValue(0);
   useEffect(() => {
-    pop.value = withDelay(420, withTiming(1, { duration: 380, easing: Easing.out(Easing.back(2.4)), reduceMotion: ReduceMotion.System }));
-    a.value = draw(560); b.value = draw(820);
-    fly.value = withDelay(460, withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: 640, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System })));
-    lid.value = withDelay(600, withSequence(withTiming(-34, { duration: 300, reduceMotion: ReduceMotion.System }), withTiming(-34, { duration: 260 }), withTiming(0, { duration: 300, easing: Easing.in(Easing.quad), reduceMotion: ReduceMotion.System })));
+    pop.value = withDelay(420 - q, withTiming(1, { duration: 380, easing: Easing.out(Easing.back(2.4)), reduceMotion: ReduceMotion.System }));
+    a.value = draw(560 - q); b.value = draw(820 - q);
+    fly.value = withDelay(460 - q, withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: 640, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System })));
+    lid.value = withDelay(600 - q, withSequence(withTiming(-34, { duration: 300, reduceMotion: ReduceMotion.System }), withTiming(-34, { duration: 260 }), withTiming(0, { duration: 300, easing: Easing.in(Easing.quad), reduceMotion: ReduceMotion.System })));
   }, [a, b, lid, pop]);
   const wrap = useAnimatedStyle(() => ({ opacity: pop.value > 0.05 ? 1 : 0, transform: [{ scale: pop.value }] }));
   // Envoi : l'avion part en diagonale puis le V se trace.
@@ -60,4 +62,17 @@ function Letter({ ch, i, n, style }: { ch: string; i: number; n: number; style: 
   useEffect(() => { t.value = withDelay(i * 24, withTiming(1, { duration: 560, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.System })); }, [i, t]);
   const st = useAnimatedStyle(() => ({ opacity: 1 - t.value, transform: [{ translateY: -t.value * (18 + Math.abs(dir) * 22) }, { translateX: t.value * side * 2.2 }, { rotate: `${t.value * dir * 70}deg` }, { scale: 1 - t.value * 0.5 }] }));
   return <Animated.Text style={[style, st]}>{ch === ' ' ? ' ' : ch}</Animated.Text>;
+}
+
+/** Anneau de chargement : un arc qui tourne, apparaît pendant que les lettres s'envolent. */
+export function Spinner({ color, size = 26 }: { color: string; size?: number }) {
+  const spin = useSharedValue(0), show = useSharedValue(0);
+  useEffect(() => {
+    show.value = withDelay(220, withTiming(1, { duration: 260, easing: Easing.out(Easing.back(2)), reduceMotion: ReduceMotion.System }));
+    spin.value = withRepeat(withTiming(360, { duration: 800, easing: Easing.linear }), -1, false);
+  }, [show, spin]);
+  const st = useAnimatedStyle(() => ({ opacity: show.value, transform: [{ scale: show.value }, { rotate: `${spin.value}deg` }] }));
+  return <Animated.View style={[{ width: size, height: size }, st]}>
+    <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M12 3a9 9 0 0 1 0 18" stroke={color} strokeWidth={2.8} strokeLinecap="round" fill="none" /><Path d="M12 21a9 9 0 0 1 0-18" stroke={color} strokeOpacity={0.25} strokeWidth={2.8} fill="none" /></Svg>
+  </Animated.View>;
 }

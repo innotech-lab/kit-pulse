@@ -1,7 +1,7 @@
 // Design system mobile KIT-Pulse (thème clair uniquement). Couleurs du logo KiT Hub : violet (Hub) en principal,
 // cyan (l'arc) en repère « maintenant » et en second ton, noir du « KiT » pour le texte. Grandes cartes arrondies.
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { FEEDBACK_MS, FeedbackIcon, LetterBurst, type Feedback } from './feedback';
+import { FEEDBACK_MS, FeedbackIcon, LetterBurst, Spinner, type Feedback } from './feedback';
 import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,7 +91,7 @@ export function Input({ label, icon, right, ...props }: TextInputProps & { label
  *  se transforme en icône animée (V, croix, poubelle). onPress peut renvoyer `false` (annulé ou échec : pas d'animation)
  *  ou une fonction, appelée après l'animation (fermer une fiche, recharger une liste). */
 export function Button({ title, onPress, secondary = false, danger = false, light = false, disabled = false, height = 54, icon, feedback, celebrate = false }: { title: string; onPress: () => unknown; secondary?: boolean; danger?: boolean; light?: boolean; disabled?: boolean; height?: number; icon?: IconName; feedback?: Feedback; celebrate?: boolean }) {
-  const c = useTheme(), [phase, setPhase] = useState<'idle' | 'busy' | 'done'>('idle'), live = useRef(true), text = useSharedValue(1);
+  const c = useTheme(), [phase, setPhase] = useState<'idle' | 'busy' | 'done'>('idle'), [failed, setFailed] = useState(false), live = useRef(true), text = useSharedValue(1);
   // Animation déclenchée de l'extérieur (décision prise dans une fiche, jouée sur le bouton de la carte).
   useEffect(() => { setPhase(celebrate ? 'done' : 'idle'); }, [celebrate]);
   useEffect(() => () => { live.current = false; }, []);
@@ -105,14 +105,19 @@ export function Button({ title, onPress, secondary = false, danger = false, ligh
     try {
       const result = await onPress();
       if (result === false || !live.current) { if (live.current) setPhase('idle'); return; }
-      setPhase('done');
+      // { failed, after } : l'action a été refusée (ex. mauvais mot de passe) → croix, puis `after`, puis le texte revient.
+      const fail = typeof result === 'object' && result !== null && 'failed' in result;
+      setFailed(fail); setPhase('done');
       await new Promise((r) => setTimeout(r, FEEDBACK_MS));
-      if (typeof result === 'function') (result as () => void)();
+      const after = fail ? (result as { after?: () => void }).after : result;
+      if (typeof after === 'function') (after as () => void)();
     } catch { /* l'erreur est affichée par l'écran */ }
     if (live.current) { setPhase('idle'); text.value = withTiming(1, { duration: 160, reduceMotion: ReduceMotion.System }); }
   }
-  return <Touch disabled={disabled || phase === 'busy'} onPress={() => void press()} label={title} style={{ minHeight: height, borderRadius: height / 2, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: secondary ? 1.5 : 0, borderColor: c.line }}>
-    {phase === 'done' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}><View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View><FeedbackIcon kind={feedback} color={fg} /></View> :
+  return <Touch disabled={disabled && phase === 'idle'} onPress={() => void press()} label={title} style={{ minHeight: height, borderRadius: height / 2, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: secondary ? 1.5 : 0, borderColor: c.line }}>
+    {/* Chargement : les lettres s'envolent et l'anneau tourne ; résultat : l'anneau devient V, croix, poubelle ou avion. */}
+    {phase === 'busy' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}><View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View><Spinner color={fg} /></View> :
+    phase === 'done' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}>{celebrate && <View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View>}<FeedbackIcon kind={failed ? 'reject' : feedback} color={fg} quick={!celebrate} /></View> :
       <Animated.View style={[{ flexDirection: 'row', gap: 8, alignItems: 'center', opacity: phase === 'busy' ? 0.55 : 1 }, textStyle]}>{icon && <Feather name={icon} size={18} color={fg} />}<Text style={{ color: fg, fontWeight: '700', fontSize: 15 }}>{phase === 'busy' ? `${title}…` : title}</Text></Animated.View>}
   </Touch>;
 }
@@ -192,9 +197,11 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   return <Animated.View accessibilityRole="progressbar" accessibilityLabel="Chargement" style={[{ gap: 12 }, animated]}>{Array.from({ length: rows }, (_, i) => <View key={i} style={{ height: 76, borderRadius: 22, backgroundColor: c.surface }} />)}</Animated.View>;
 }
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-export function Avatar({ name, size = 44, onDark = false }: { name: string; size?: number; onDark?: boolean }) {
+export function Avatar({ name, size = 44, onDark = false, solid = false }: { name: string; size?: number; onDark?: boolean; solid?: boolean }) {
   const c = useTheme();
-  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: onDark ? 'rgba(255,255,255,0.2)' : c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: onDark ? '#fff' : c.accent, fontWeight: '700', fontSize: size * 0.36 }}>{initials(name)}</Text></View>;
+  // solid : même style que la cloche (rond blanc, initiales foncées).
+  const bg = solid ? c.surface : onDark ? 'rgba(255,255,255,0.2)' : c.accentSoft;
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: solid ? c.text : onDark ? '#fff' : c.accent, fontWeight: '700', fontSize: size * 0.34 }}>{initials(name)}</Text></View>;
 }
 
 /** Horloge 24 h : grands chiffres noirs, deux-points cyan qui battent la seconde, secondes en petit. */

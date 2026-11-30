@@ -18,11 +18,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 export function SignIn() {
-  const { login: signIn } = useSession(); const c = useTheme(), insets = useSafeAreaInsets(), passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const { setUser } = useSession(); const c = useTheme(), insets = useSafeAreaInsets(), passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => { if (typeof document === 'undefined') return; const style = document.createElement('style'); style.textContent = `input:focus { outline: none; } input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px ${c.surface} inset; -webkit-text-fill-color: ${c.text}; caret-color: ${c.text}; }`; document.head.appendChild(style); return () => style.remove(); }, [c.surface, c.text]);
-  async function submit() { setBusy(true); setError(''); try { await signIn(email.trim(), password); } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible'); } finally { setBusy(false); } }
+  // Le bouton joue le V (connexion réussie, puis l'app s'ouvre) ou la croix (refusée, puis l'erreur s'affiche).
+  async function submit() { setBusy(true); setError(''); try { const u = UserSchema.parse(await login(email.trim(), password)); return () => setUser(u); } catch (e) { const message = e instanceof Error ? e.message : 'Connexion impossible'; return { failed: true, after: () => setError(message) }; } finally { setBusy(false); } }
   const ready = !busy && !!email && !!password;
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.surface }}>
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -36,9 +37,9 @@ export function SignIn() {
         <ListItem index={3} style={{ gap: 16 }}>
           <Input label="Adresse e-mail" icon="mail" placeholder="prenom@kit-hub.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} />
           <Input ref={passwordRef} label="Mot de passe" icon="lock" placeholder="Votre mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" returnKeyType="go"
-            onKeyPress={(event) => { if (Platform.OS === 'web' && event.nativeEvent.key === 'Enter' && ready) void submit(); }} onSubmitEditing={() => { if (ready) void submit(); }} />
+            onKeyPress={(event) => { if (Platform.OS === 'web' && event.nativeEvent.key === 'Enter' && ready) void submit().then((r) => typeof r === 'function' ? r() : r.after()); }} onSubmitEditing={() => { if (ready) void submit().then((r) => typeof r === 'function' ? r() : r.after()); }} />
           <ErrorText text={error} />
-          <View style={{ marginTop: 8 }}><Button title={busy ? 'Connexion…' : 'Se connecter'} icon={busy ? undefined : 'arrow-right'} disabled={!ready} onPress={() => void submit()} /></View>
+          <View style={{ marginTop: 8 }}><Button title="Se connecter" icon="arrow-right" feedback="confirm" disabled={!ready} onPress={submit} /></View>
         </ListItem>
         <View style={{ flex: 1, minHeight: 32 }} />
         <ListItem index={4} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
