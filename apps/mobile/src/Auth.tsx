@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { User as UserSchema, type User } from '@kit-pulse/contracts';
 import { api, login, onSessionExpired } from './api';
-import { Button, Card, ErrorText, Input, Label, Loading, Screen, Title, useTheme } from './ui';
+import { Button, Card, ErrorText, Input, Label, ListItem, Loading, Logo, Clock, Screen, useTheme } from './ui';
 
 type Session = { user: User | null; ready: boolean; login: (email: string, password: string) => Promise<void>; logout: () => Promise<void>; setUser: (user: User) => void };
 const Context = createContext<Session | null>(null);
@@ -16,12 +17,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 export function SignIn() {
-  const { login: signIn } = useSession(); const c = useTheme();
+  const { login: signIn } = useSession(); const c = useTheme(), insets = useSafeAreaInsets(), passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  useEffect(() => { if (typeof document === 'undefined') return; const style = document.createElement('style'); style.textContent = `input[aria-label="Mot de passe"]:focus { outline: none; } input[aria-label="Mot de passe"]:-webkit-autofill, input[aria-label="Mot de passe"]:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px ${c.bg} inset; -webkit-text-fill-color: ${c.text}; caret-color: ${c.text}; }`; document.head.appendChild(style); return () => style.remove(); }, [c.bg, c.text]);
+  useEffect(() => { if (typeof document === 'undefined') return; const style = document.createElement('style'); style.textContent = `input:focus { outline: none; } input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px ${c.surface} inset; -webkit-text-fill-color: ${c.text}; caret-color: ${c.text}; }`; document.head.appendChild(style); return () => style.remove(); }, [c.surface, c.text]);
   async function submit() { setBusy(true); setError(''); try { await signIn(email.trim(), password); } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible'); } finally { setBusy(false); } }
-  return <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }} keyboardShouldPersistTaps="handled"><View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', gap: 16 }}><View style={{ alignSelf: 'center', width: 72, height: 72, padding: 8, borderRadius: 18, backgroundColor: '#fff', justifyContent: 'center' }}><Image source={require('../assets/kithub.png')} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityLabel="KiT Hub" /></View><View style={{ alignItems: 'center', gap: 4 }}><Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: '600' }}>Connexion</Text><Text style={{ color: c.muted, fontSize: 14 }}>Pointage et suivi de l’équipe KiT Hub</Text></View><Input label="Adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" returnKeyType="next" /><View style={{ gap: 6 }}><Text style={{ color: c.text, fontWeight: '500' }}>Mot de passe</Text><View style={{ flexDirection: 'row', alignItems: 'center', borderColor: c.line, backgroundColor: c.bg, borderWidth: 1, borderRadius: 10 }}><TextInput accessibilityLabel="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry={!show} autoComplete="password" returnKeyType="go" onKeyPress={(event) => { if (Platform.OS === 'web' && event.nativeEvent.key === 'Enter' && !busy && email && password) void submit(); }} onSubmitEditing={() => { if (!busy && email && password) void submit(); }} placeholderTextColor={c.muted} style={{ flex: 1, minHeight: 48, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, borderRadius: 10 }} /><Pressable accessibilityRole="button" accessibilityLabel={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} onPress={() => setShow(!show)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Feather name={show ? 'eye-off' : 'eye'} size={20} color={c.muted} /></Pressable></View></View><ErrorText text={error} /><Button title={busy ? 'Connexion…' : 'Se connecter'} disabled={busy || !email || !password} onPress={() => void submit()} /><Label muted>Votre session est personnelle et révocable par l’administration.</Label></View></ScrollView>;
+  const ready = !busy && !!email && !!password;
+  return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.surface }}>
+    <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+        <ListItem index={0} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 20 }}><Logo full height={96} /></ListItem>
+        <ListItem index={1} style={{ alignItems: 'center', paddingBottom: 24 }}><Clock size={68} /></ListItem>
+        <ListItem index={2} style={{ gap: 6, marginBottom: 24 }}>
+          <Text accessibilityRole="header" style={{ color: c.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.6 }}>Bon retour</Text>
+          <Text style={{ color: c.text2, fontSize: 15, lineHeight: 22 }}>Connectez-vous pour pointer et suivre votre journée au KiT Hub.</Text>
+        </ListItem>
+        <ListItem index={3} style={{ gap: 16 }}>
+          <Input label="Adresse e-mail" icon="mail" placeholder="prenom@kit-hub.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} />
+          <Input ref={passwordRef} label="Mot de passe" icon="lock" placeholder="Votre mot de passe" value={password} onChangeText={setPassword} secureTextEntry={!show} autoComplete="password" textContentType="password" returnKeyType="go"
+            onKeyPress={(event) => { if (Platform.OS === 'web' && event.nativeEvent.key === 'Enter' && ready) void submit(); }} onSubmitEditing={() => { if (ready) void submit(); }}
+            right={<Pressable accessibilityRole="button" accessibilityLabel={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} onPress={() => setShow(!show)} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Feather name={show ? 'eye-off' : 'eye'} size={19} color={c.muted} /></Pressable>} />
+          <ErrorText text={error} />
+          <View style={{ marginTop: 8 }}><Button title={busy ? 'Connexion…' : 'Se connecter'} icon={busy ? undefined : 'arrow-right'} disabled={!ready} onPress={() => void submit()} /></View>
+        </ListItem>
+        <View style={{ flex: 1, minHeight: 32 }} />
+        <ListItem index={4} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <Feather name="shield" size={14} color={c.muted} />
+          <Text style={{ color: c.muted, fontSize: 12 }}>Session personnelle · KIT-Pulse par KiT Hub</Text>
+        </ListItem>
+      </View>
+    </ScrollView>
+  </KeyboardAvoidingView>;
 }
 export function ChangePassword() {
   const { setUser, logout } = useSession();
