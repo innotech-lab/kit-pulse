@@ -44,7 +44,12 @@ export default function agendaModule(ctx: Ctx) {
     const result = ctx.db.prepare('INSERT INTO events (user_id, title, kind, starts_at, ends_at, location, task_id, created_by) VALUES (?,?,?,?,?,?,?,?)')
       .run(userId, input.title, input.kind, input.startsAt, input.endsAt, input.location, input.taskId, user.id);
     const id = Number(result.lastInsertRowid); audit(ctx, user.id, 'EVENT_CREATE', 'event', id);
-    if (userId !== user.id) notify(ctx, [userId], { kind: 'AGENDA_EVENT_ADDED', title: 'Nouvel événement dans votre agenda', body: `${user.fullName} : ${input.title}`, link: '#agenda' });
+    // L'auteur apparaît dans le titre ; le texte donne l'événement, le jour et l'heure (fuseau du KiT Hub).
+    if (userId !== user.id) {
+      const tz = ctx.config.timezone, s = new Date(input.startsAt), e = new Date(input.endsAt);
+      const when = `${s.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })} · ${s.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })}–${e.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })}`;
+      notify(ctx, [userId], { kind: 'AGENDA_EVENT_ADDED', title: `${user.fullName} a ajouté un événement à votre agenda`, body: `${input.title} · ${when}`, link: '#agenda' });
+    }
     return get(id);
   });
   route('patch', '/:id', ({ user, body, params }) => {
