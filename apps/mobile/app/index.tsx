@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Animated, { Easing, FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { Activity, Agenda, Dashboard, Notifications, PresenceHistory, Tasks } fr
 import { Leaves } from '../src/Leaves';
 import { Punch } from '../src/Punch';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
-import { ThemeProvider, useTheme } from '../src/ui';
+import { ListItem, ThemeProvider, useTheme } from '../src/ui';
 
 type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'attendance' | 'presences' | 'devices';
 const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils' };
@@ -21,6 +21,7 @@ function pagesFor(user: User): Page[] {
 }
 function Home() {
   const { user, ready, logout } = useSession();
+  const [refreshing, setRefreshing] = useState(false);
   const c = useTheme(), [page, setPage] = useState<Page | null>(null), [unread, setUnread] = useState(0), [logoutError, setLogoutError] = useState('');
   const refreshUnread = useCallback(() => { if (user && !user.mustChangePassword) void api<NotificationList>('GET', '/notifications').then((n) => setUnread(n.unread)).catch(() => {}); }, [user]);
   useEffect(() => { refreshUnread(); const interval = setInterval(() => { if (AppState.currentState === 'active') refreshUnread(); }, 45_000); const sub = AppState.addEventListener('change', (state) => { if (state === 'active') refreshUnread(); }); return () => { clearInterval(interval); sub.remove(); }; }, [refreshUnread]);
@@ -37,7 +38,7 @@ function Home() {
   }
   let content: React.ReactNode;
   switch (current) {
-    case 'plus': content = <ScrollView contentContainerStyle={{ padding: 20, gap: 8 }}><Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: '600', marginBottom: 12 }}>Plus</Text>{pages.filter((name) => !['pointage', 'tasks', 'agenda', 'conges'].includes(name)).map((name) => <Pressable key={name} accessibilityRole="button" onPress={() => { setPage(name); setLogoutError(''); }} style={{ minHeight: 52, padding: 14, borderBottomWidth: 1, borderColor: c.line }}><Text style={{ color: c.text }}>{labels[name]}{name === 'notifications' && unread ? ` / ${unread}` : ''}</Text></Pressable>)}<Pressable accessibilityRole="button" onPress={() => void logout().then(() => setPage(null)).catch((e: Error) => setLogoutError(e.message))} style={{ minHeight: 52, padding: 14 }}><Text style={{ color: c.text }}>Déconnexion</Text></Pressable>{logoutError ? <Text accessibilityRole="alert" style={{ color: c.danger }}>{logoutError}</Text> : null}</ScrollView>; break;
+    case 'plus': content = <ScrollView contentContainerStyle={{ padding: 20, gap: 8, width: '100%', maxWidth: 480, alignSelf: 'center' }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); if (user) void api<NotificationList>('GET', '/notifications').then((n) => setUnread(n.unread)).finally(() => setRefreshing(false)).catch(() => {}); else setRefreshing(false); }} />}><Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: '600', marginBottom: 12 }}>Plus</Text>{pages.filter((name) => !['pointage', 'tasks', 'agenda', 'conges'].includes(name)).map((name, index) => <ListItem key={name} index={index}><Pressable accessibilityRole="button" onPress={() => { setPage(name); setLogoutError(''); }} style={{ minHeight: 52, padding: 14, borderBottomWidth: 1, borderColor: c.line }}><Text style={{ color: c.text }}>{labels[name]}{name === 'notifications' && unread ? ` / ${unread}` : ''}</Text></Pressable></ListItem>)}<Pressable accessibilityRole="button" onPress={() => void logout().then(() => setPage(null)).catch((e: Error) => setLogoutError(e.message))} style={{ minHeight: 52, padding: 14 }}><Text style={{ color: c.text }}>Déconnexion</Text></Pressable>{logoutError ? <Text accessibilityRole="alert" style={{ color: c.danger }}>{logoutError}</Text> : null}</ScrollView>; break;
     case 'pointage': content = <Punch user={user} />; break;
     case 'dashboard': content = <Dashboard user={user} />; break;
     case 'tasks': content = <Tasks />; break;
