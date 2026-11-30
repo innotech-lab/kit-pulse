@@ -22,3 +22,19 @@ test('AGD-001..003 : evenement personnel, droits et validation', async () => {
     assert.equal((await api.call('DELETE', `/agenda/${id}`, { cookie: member })).status, 404);
   } finally { await api.close(); }
 });
+
+test('Notifications : on voit qui a attribue la tache ou ajoute l evenement', async () => {
+  const api = await startTestApi();
+  try {
+    const rh = await api.login('rh'), daniel = await api.login('daniel');
+    const author = (await api.call('GET', '/auth/me', { cookie: rh })).json.fullName as string;
+    await api.call('POST', '/agenda', { cookie: rh, body: { title: 'Point RH', kind: 'MEETING', startsAt: '2026-12-02T08:00:00.000Z', endsAt: '2026-12-02T09:00:00.000Z', userId: 4 } });
+    await api.call('POST', '/tasks', { cookie: rh, body: { title: 'Rapport mensuel', assigneeId: 4, workDate: '2026-12-01', dueDate: '2026-12-04' } });
+    const items = (await api.call('GET', '/notifications', { cookie: daniel })).json.items as { kind: string; title: string; body: string }[];
+    const event = items.find((n) => n.kind === 'AGENDA_EVENT_ADDED')!, task = items.find((n) => n.kind === 'TASK_ASSIGNED')!;
+    assert.equal(event.title, `${author} a ajouté un événement à votre agenda`);
+    assert.match(event.body, /^Point RH · .*2 déc.* · 10:00–11:00$/); // 08:00 UTC = 10:00 à Bujumbura
+    assert.equal(task.title, `${author} vous a attribué une tâche`);
+    assert.match(task.body, /^Rapport mensuel · échéance 4 déc/);
+  } finally { await api.close(); }
+});

@@ -11,6 +11,9 @@ function task(row: Record<string, unknown>) {
     workDate: row.work_date, dueDate: row.due_date, startTime: row.start_time ?? null, endTime: row.end_time ?? null });
 }
 
+/** Texte de la notification : titre de la tâche et échéance éventuelle (« 2 déc. »). */
+const taskBody = (title: string, due: string | null) => due ? `${title} · échéance ${new Date(`${due}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : title;
+
 export default function tasksModule(ctx: Ctx) {
   const { router, route } = createModule(ctx, 'tasks');
   const get = (id: number) => {
@@ -40,7 +43,8 @@ export default function tasksModule(ctx: Ctx) {
       .run(input.title, input.description, input.assigneeId, user.id, input.priority, input.workDate, input.dueDate, input.startTime, input.endTime, now, now);
     const id = Number(result.lastInsertRowid);
     audit(ctx, user.id, 'TASK_CREATE', 'task', id);
-    if (input.assigneeId !== user.id) notify(ctx, [input.assigneeId], { kind: 'TASK_ASSIGNED', title: 'Une tâche vous a été attribuée', body: `${user.fullName} : ${input.title}`, link: '#tasks' });
+    // L'auteur apparaît dans le titre : on voit tout de suite qui a attribué la tâche.
+    if (input.assigneeId !== user.id) notify(ctx, [input.assigneeId], { kind: 'TASK_ASSIGNED', title: `${user.fullName} vous a attribué une tâche`, body: taskBody(input.title, input.dueDate), link: '#tasks' });
     return get(id);
   });
   route('patch', '/:id', ({ user, body, params }) => {
@@ -53,7 +57,7 @@ export default function tasksModule(ctx: Ctx) {
     ctx.db.prepare('UPDATE tasks SET title = ?, description = ?, assignee_id = ?, priority = ?, work_date = ?, due_date = ?, start_time = ?, end_time = ?, updated_at = ? WHERE id = ?')
       .run(next.title, next.description, next.assigneeId, next.priority, next.workDate, next.dueDate, next.startTime, next.endTime, ctx.now().toISOString(), id);
     audit(ctx, user.id, 'TASK_UPDATE', 'task', id);
-    if (next.assigneeId !== user.id && Object.keys(input).length) notify(ctx, [next.assigneeId], { kind: next.assigneeId !== old.assigneeId ? 'TASK_ASSIGNED' : 'TASK_UPDATED', title: next.assigneeId !== old.assigneeId ? 'Une tâche vous a été attribuée' : 'Une tâche a été modifiée', body: `${user.fullName} : ${next.title}`, link: '#tasks' });
+    if (next.assigneeId !== user.id && Object.keys(input).length) notify(ctx, [next.assigneeId], { kind: next.assigneeId !== old.assigneeId ? 'TASK_ASSIGNED' : 'TASK_UPDATED', title: next.assigneeId !== old.assigneeId ? `${user.fullName} vous a attribué une tâche` : `${user.fullName} a modifié une de vos tâches`, body: taskBody(next.title, next.dueDate), link: '#tasks' });
     return get(id);
   });
   route('post', '/:id/progress', ({ user, body, params }) => {
@@ -63,7 +67,7 @@ export default function tasksModule(ctx: Ctx) {
     ctx.db.prepare('UPDATE tasks SET progress = ?, status = ?, completed_at = ?, updated_at = ? WHERE id = ?').run(input.progress, input.status, input.progress === 100 ? now : null, now, id);
     ctx.db.prepare('INSERT INTO task_updates (task_id, user_id, progress, status, note, at) VALUES (?,?,?,?,?,?)').run(id, user.id, input.progress, input.status, input.note, now);
     audit(ctx, user.id, 'TASK_PROGRESS', 'task', id, { progress: input.progress, status: input.status });
-    if (old.assigneeId !== user.id) notify(ctx, [old.assigneeId], { kind: 'TASK_UPDATED', title: 'Une tâche a été modifiée', body: `${user.fullName} : ${old.title}`, link: '#tasks' });
+    if (old.assigneeId !== user.id) notify(ctx, [old.assigneeId], { kind: 'TASK_UPDATED', title: `${user.fullName} a modifié une de vos tâches`, body: old.title, link: '#tasks' });
     return get(id);
   });
   return router;
