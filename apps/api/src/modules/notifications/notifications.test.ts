@@ -80,3 +80,23 @@ test('notifications : attributions, modifications, justifications, refus, agenda
     assert.ok(list.json.items.some((n: { kind: string }) => n.kind === 'PASSWORD_RESET'));
   } finally { await api.close(); }
 });
+
+test('jeton push du téléphone : enregistrement, changement de compte, retrait limité à son propre jeton', async () => {
+  const api = await startTestApi();
+  try {
+    const member = await api.login('daniel'), other = await api.login('stany');
+    const token = 'ExponentPushToken[abcdefghij1234567890]';
+    const tokens = () => api.ctx.db.prepare('SELECT token, user_id FROM push_tokens').all() as { token: string; user_id: number }[];
+    assert.equal((await api.call('POST', '/notifications/push-token', { cookie: member, body: { token: 'pas-un-jeton', platform: 'android' } })).status, 400);
+    assert.equal((await api.call('POST', '/notifications/push-token', { cookie: member, body: { token, platform: 'android' } })).status, 204);
+    assert.deepEqual(tokens().map((t) => t.user_id), [4]);
+    // Le même téléphone se reconnecte sous un autre compte : le jeton change de propriétaire.
+    await api.call('POST', '/notifications/push-token', { cookie: other, body: { token, platform: 'android' } });
+    assert.deepEqual(tokens().map((t) => t.user_id), [6]);
+    await api.call('DELETE', '/notifications/push-token', { cookie: member, body: { token } });
+    assert.equal(tokens().length, 1, 'un autre compte ne peut pas retirer ce jeton');
+    await api.call('DELETE', '/notifications/push-token', { cookie: other, body: { token } });
+    assert.equal(tokens().length, 0);
+    assert.equal((await api.call('POST', '/notifications/push-token', { body: { token, platform: 'android' } })).status, 401);
+  } finally { await api.close(); }
+});

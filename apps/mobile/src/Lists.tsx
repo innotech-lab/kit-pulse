@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather, type IconName } from './icons';
 import type { ActivityReport, AgendaEvent, AgendaTask, AttendanceDay, Notification, NotificationList, PersonReport, Task, User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Button, Card, ErrorText, Label, ListItem, Loading, Screen, Title, useTheme } from './ui';

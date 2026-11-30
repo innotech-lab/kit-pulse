@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather, type IconName } from './icons';
 import type { ArrivalReview, ArrivalSignals, Justification, User, WebDevice } from '@kit-pulse/contracts';
 import { api, apiBase } from './api';
 import { confirmAction } from './Lists';

@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather, type IconName } from './icons';
 import { User as UserSchema, type User } from '@kit-pulse/contracts';
 import { api, login, onSessionExpired } from './api';
+import { unregisterPush } from './push';
 import { Button, Card, ErrorText, Input, Label, ListItem, Loading, Logo, Clock, Screen, useTheme } from './ui';
 
 type Session = { user: User | null; ready: boolean; login: (email: string, password: string) => Promise<void>; logout: () => Promise<void>; setUser: (user: User) => void };
@@ -13,13 +14,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null), [ready, setReady] = useState(false);
   useEffect(() => { onSessionExpired(() => setUser(null)); return () => onSessionExpired(undefined); }, []);
   useEffect(() => { api<User>('GET', '/auth/me').then((value) => setUser(UserSchema.parse(value))).catch(() => setUser(null)).finally(() => setReady(true)); }, []);
-  return <Context.Provider value={{ user, ready, setUser, login: async (email, password) => setUser(UserSchema.parse(await login(email, password))), logout: async () => { await api('POST', '/auth/logout'); setUser(null); } }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ user, ready, setUser, login: async (email, password) => setUser(UserSchema.parse(await login(email, password))), logout: async () => { await unregisterPush(); await api('POST', '/auth/logout'); setUser(null); } }}>{children}</Context.Provider>;
 }
 
 export function SignIn() {
   const { login: signIn } = useSession(); const c = useTheme(), insets = useSafeAreaInsets(), passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
-  const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => { if (typeof document === 'undefined') return; const style = document.createElement('style'); style.textContent = `input:focus { outline: none; } input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px ${c.surface} inset; -webkit-text-fill-color: ${c.text}; caret-color: ${c.text}; }`; document.head.appendChild(style); return () => style.remove(); }, [c.surface, c.text]);
   async function submit() { setBusy(true); setError(''); try { await signIn(email.trim(), password); } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible'); } finally { setBusy(false); } }
   const ready = !busy && !!email && !!password;
@@ -34,9 +35,8 @@ export function SignIn() {
         </ListItem>
         <ListItem index={3} style={{ gap: 16 }}>
           <Input label="Adresse e-mail" icon="mail" placeholder="prenom@kit-hub.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} />
-          <Input ref={passwordRef} label="Mot de passe" icon="lock" placeholder="Votre mot de passe" value={password} onChangeText={setPassword} secureTextEntry={!show} autoComplete="password" textContentType="password" returnKeyType="go"
-            onKeyPress={(event) => { if (Platform.OS === 'web' && event.nativeEvent.key === 'Enter' && ready) void submit(); }} onSubmitEditing={() => { if (ready) void submit(); }}
-            right={<Pressable accessibilityRole="button" accessibilityLabel={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} onPress={() => setShow(!show)} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Feather name={show ? 'eye-off' : 'eye'} size={19} color={c.muted} /></Pressable>} />
+          <Input ref={passwordRef} label="Mot de passe" icon="lock" placeholder="Votre mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" returnKeyType="go"
+            onKeyPress={(event) => { if (Platform.OS === 'web' && event.nativeEvent.key === 'Enter' && ready) void submit(); }} onSubmitEditing={() => { if (ready) void submit(); }} />
           <ErrorText text={error} />
           <View style={{ marginTop: 8 }}><Button title={busy ? 'Connexion…' : 'Se connecter'} icon={busy ? undefined : 'arrow-right'} disabled={!ready} onPress={() => void submit()} /></View>
         </ListItem>

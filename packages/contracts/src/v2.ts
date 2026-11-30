@@ -93,3 +93,7 @@ export const Notification = z.object({
 export type Notification = z.infer<typeof Notification>;
 export const NotificationList = z.object({ unread: z.number().int(), read: z.number().int(), items: z.array(Notification) });
 export type NotificationList = z.infer<typeof NotificationList>;
+/** Jeton push Expo d'un téléphone (app mobile). */
+export const PushTokenInput = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,200}\]$/, 'Jeton push invalide'), platform: z.enum(['android', 'ios']) });
+export type PushTokenInput = z.infer<typeof PushTokenInput>;
+export const PushTokenRemoveInput = z.object({ token: z.string().max(260) });

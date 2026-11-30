@@ -2,11 +2,11 @@
 // cyan (l'arc) en repère « maintenant » et en second ton, noir du « KiT » pour le texte. Grandes cartes arrondies.
 import { createContext, useContext, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather, type IconName } from './icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
-export type IconName = keyof typeof Feather.glyphMap;
+export type { IconName } from './icons';
 const palette = {
   bg: '#f3f3f7', surface: '#ffffff', sunken: '#ececf2', text: '#16161a', text2: '#55555f', muted: '#8a8a96', line: '#e6e6ee',
   accent: '#5a3fd1', accentSoft: '#eeebfb', accentInk: '#4a32b0', onAccent: '#ffffff',
@@ -51,7 +51,7 @@ export function Logo({ height = 36, full = false }: { height?: number; full?: bo
 export function Screen({ title, subtitle, eyebrow, children, right, onRefresh, onBack }: { title: string; subtitle?: string; eyebrow?: string; children: ReactNode; right?: ReactNode; onRefresh?: () => Promise<void>; onBack?: () => void }) {
   const c = useTheme(), insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
-  return <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 120, gap: 16, width: '100%', maxWidth: 520, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+  return <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 130, gap: 16, width: '100%', maxWidth: 520, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
     refreshControl={onRefresh ? <RefreshControl tintColor={c.accent} colors={[c.accent]} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void onRefresh().finally(() => setRefreshing(false)); }} /> : undefined}>
     {onBack && <IconButton icon="chevron-left" label="Retour" onPress={onBack} />}
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
@@ -74,11 +74,13 @@ export function Label({ children, muted = false, style }: { children: ReactNode;
 export function Title({ children }: { children: ReactNode }) { const c = useTheme(); return <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{children}</Text>; }
 
 export function Input({ label, icon, right, ...props }: TextInputProps & { label: string; icon?: IconName; right?: ReactNode; ref?: Ref<ComponentRef<typeof TextInput>> }) {
-  const c = useTheme(), [focus, setFocus] = useState(false);
+  const c = useTheme(), [focus, setFocus] = useState(false), [reveal, setReveal] = useState(false);
+  const secret = !!props.secureTextEntry;
+  if (secret && !right) right = <Pressable accessibilityRole="button" accessibilityLabel={reveal ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} onPress={() => setReveal(!reveal)} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Feather name={reveal ? 'eye-off' : 'eye'} size={19} color={c.muted} /></Pressable>;
   return <View style={{ gap: 6 }}><Text style={{ color: c.text2, fontSize: 13, fontWeight: '600' }}>{label}</Text>
     <View style={{ flexDirection: 'row', alignItems: props.multiline ? 'flex-start' : 'center', backgroundColor: c.surface, borderRadius: 16, borderWidth: 1.5, borderColor: focus ? c.accent : c.line, paddingLeft: 14, paddingRight: right ? 4 : 14 }}>
       {icon && <Feather name={icon} size={18} color={focus ? c.accent : c.muted} style={{ marginRight: 10, marginTop: props.multiline ? 14 : 0 }} />}
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.muted} {...props} onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }} style={[{ flex: 1, minHeight: 52, color: c.text, fontSize: 15 }, props.multiline && { minHeight: 150, paddingVertical: 12, textAlignVertical: 'top' }, props.style]} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={c.muted} {...props} secureTextEntry={secret && !reveal} onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }} style={[{ flex: 1, minHeight: 52, color: c.text, fontSize: 15 }, props.multiline && { minHeight: 150, paddingVertical: 12, textAlignVertical: 'top' }, props.style]} />
       {right}
     </View></View>;
 }
@@ -96,7 +98,7 @@ export function IconButton({ icon, label, onPress, badge = 0, glass = false }: {
   const c = useTheme();
   return <Touch onPress={onPress} label={label} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: glass ? 'rgba(255,255,255,0.18)' : c.surface }}>
     <Feather name={icon} size={20} color={glass ? '#fff' : c.text} />
-    {badge > 0 && <View style={{ position: 'absolute', top: 5, right: 5, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.cyan, borderWidth: 2, borderColor: glass ? c.accent : c.surface, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#062a30', fontSize: 9, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text></View>}
+    {badge > 0 && <View style={{ position: 'absolute', top: 5, right: 5, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: glass ? '#fff' : c.accent, borderWidth: 2, borderColor: glass ? c.accent : c.surface, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: glass ? c.accent : '#fff', fontSize: 9, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text></View>}
   </Touch>;
 }
 /** Petite étiquette de statut avec point de couleur. */
@@ -120,16 +122,16 @@ export function Progress({ value, tone = 'accent', height = 8, onDark = false }:
   return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(value) }} style={{ height, borderRadius: height / 2, backgroundColor: onDark ? 'rgba(255,255,255,0.22)' : c.sunken, overflow: 'hidden' }}><Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: onDark ? '#fff' : tone === 'cyan' ? c.cyan : tone === 'ok' ? c.ok : c.accent }, animated]} /></View>;
 }
 /** Tuile de chiffre clé. */
-export function Stat({ label, value, unit, icon, tone = 'accent' }: { label: string; value: string | number; unit?: string; icon?: IconName; tone?: Tone }) {
-  const c = useTheme(), t = toneColors(c, tone);
+export function Stat({ label, value, unit, icon }: { label: string; value: string | number; unit?: string; icon?: IconName; tone?: Tone }) {
+  const c = useTheme(), t = { bg: c.sunken, fg: c.text2 };
   return <View style={{ flex: 1, minWidth: 96, backgroundColor: c.surface, borderRadius: 20, padding: 14, gap: 10 }}>
     {icon && <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}><Feather name={icon} size={16} color={t.fg} /></View>}
     <View><Text style={{ color: c.text, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}{unit ? <Text style={{ color: c.muted, fontSize: 13, fontWeight: '500' }}> {unit}</Text> : null}</Text><Text style={{ color: c.muted, fontSize: 12, marginTop: 2 }}>{label}</Text></View>
   </View>;
 }
 /** Ligne de menu : icône dans une pastille, libellé, compteur, chevron. */
-export function Row({ icon, title, subtitle, onPress, right, count = 0, tone = 'accent', last = false }: { icon?: IconName; title: string; subtitle?: string; onPress?: () => void; right?: ReactNode; count?: number; tone?: Tone; last?: boolean }) {
-  const c = useTheme(), t = toneColors(c, tone);
+export function Row({ icon, title, subtitle, onPress, right, count = 0, last = false }: { icon?: IconName; title: string; subtitle?: string; onPress?: () => void; right?: ReactNode; count?: number; tone?: Tone; last?: boolean }) {
+  const c = useTheme(), t = { bg: c.sunken, fg: c.text2 };
   return <Touch onPress={onPress} label={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: c.line }}>
     {icon && <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}><Feather name={icon} size={18} color={t.fg} /></View>}
     <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 15, fontWeight: '600' }}>{title}</Text>{subtitle && <Text style={{ color: c.muted, fontSize: 13, marginTop: 2 }}>{subtitle}</Text>}</View>
@@ -143,7 +145,7 @@ export function Segmented<T extends string>({ items, value, onChange }: { items:
 }
 export function Empty({ icon = 'inbox', title, text }: { icon?: IconName; title: string; text?: string }) {
   const c = useTheme();
-  return <View style={{ alignItems: 'center', paddingVertical: 36, gap: 10 }}><View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Feather name={icon} size={26} color={c.accent} /></View><Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{title}</Text>{text && <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center', maxWidth: 280 }}>{text}</Text>}</View>;
+  return <View style={{ alignItems: 'center', paddingVertical: 36, gap: 10 }}><View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' }}><Feather name={icon} size={26} color={c.text2} /></View><Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{title}</Text>{text && <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center', maxWidth: 280 }}>{text}</Text>}</View>;
 }
 export function Notice({ text, tone = 'ok' }: { text: string; tone?: Tone }) {
   const c = useTheme(), t = toneColors(c, tone);
@@ -174,20 +176,20 @@ export function Avatar({ name, size = 44, onDark = false }: { name: string; size
 }
 
 /** Horloge 24 h : grands chiffres noirs, deux-points cyan qui battent la seconde, secondes en petit. */
-export function Clock({ size = 64, showDate = true }: { size?: number; showDate?: boolean }) {
+export function Clock({ size = 64, showDate = true, color, align = 'center' }: { size?: number; showDate?: boolean; color?: string; align?: 'center' | 'flex-start' }) {
   const c = useTheme(), [now, setNow] = useState(() => new Date()), blink = useSharedValue(1);
   useEffect(() => { const t = setInterval(() => { setNow(new Date()); blink.value = 1; blink.value = withDelay(450, withTiming(0.25, { duration: 250, reduceMotion: ReduceMotion.System })); }, 1000); return () => clearInterval(t); }, [blink]);
   const colon = useAnimatedStyle(() => ({ opacity: blink.value }));
   const two = (n: number) => String(n).padStart(2, '0');
-  const digits = { color: c.text, fontSize: size, fontWeight: '800' as const, textShadowColor: 'rgba(90,63,209,0.25)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 18, letterSpacing: -size * 0.04, fontVariant: ['tabular-nums' as const], lineHeight: size * 1.08 };
-  return <View accessibilityRole="timer" accessibilityLabel={`Il est ${two(now.getHours())} heures ${two(now.getMinutes())}`} style={{ alignItems: 'center' }}>
+  const digits = { color: color ?? c.text, fontSize: size, fontWeight: '800' as const, textShadowColor: color ? 'transparent' : 'rgba(90,63,209,0.25)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 18, letterSpacing: -size * 0.04, fontVariant: ['tabular-nums' as const], lineHeight: size * 1.08 };
+  return <View accessibilityRole="timer" accessibilityLabel={`Il est ${two(now.getHours())} heures ${two(now.getMinutes())}`} style={{ alignItems: align }}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
       <Text style={digits}>{two(now.getHours())}</Text>
       <Animated.Text style={[digits, { color: c.cyan, marginHorizontal: size * 0.04 }, colon]}>:</Animated.Text>
       <Text style={digits}>{two(now.getMinutes())}</Text>
-      <Text style={{ color: c.muted, fontSize: size * 0.28, fontWeight: '700', fontVariant: ['tabular-nums'], marginLeft: size * 0.08, marginTop: size * 0.14 }}>{two(now.getSeconds())}</Text>
+      <Text style={{ color: color ? 'rgba(255,255,255,0.6)' : c.muted, fontSize: size * 0.28, fontWeight: '700', fontVariant: ['tabular-nums'], marginLeft: size * 0.08, marginTop: size * 0.14 }}>{two(now.getSeconds())}</Text>
     </View>
-    {showDate && <Text style={{ color: c.text2, fontSize: 14, fontWeight: '500', textTransform: 'capitalize', marginTop: 2 }}>{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>}
+    {showDate && <Text style={{ color: color ? 'rgba(255,255,255,0.8)' : c.text2, fontSize: 14, fontWeight: '500', textTransform: 'capitalize', marginTop: 2 }}>{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>}
   </View>;
 }
 

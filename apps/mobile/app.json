@@ -20,7 +20,13 @@
           "locationWhenInUsePermission": "Autorisez la position pour vérifier votre présence au KiT Hub."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#5a3fd1"
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true

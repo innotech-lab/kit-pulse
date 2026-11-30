@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Alert, Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Icon as Feather, type IconName } from './icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Location from 'expo-location';
@@ -8,8 +10,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { proveDevice } from './device';
-import { Button, Card, ErrorText, Label, ListItem, Loading, Title, useTheme } from './ui';
-import { day, isoDay, shiftDate, time } from './time';
+import { Avatar, Button, Card, Clock, ErrorText, IconButton, Label, ListItem, Loading, Notice, Pill, Stat, Title, useTheme } from './ui';
+import { duration, isoDay, shiftDate, time } from './time';
 
 type Today = { workDate: string; punches: PunchRecord[]; next: PunchType };
 const instruction = ['Regardez la caméra', 'Tournez légèrement la tête sur le côté', 'Revenez de face'];
@@ -27,7 +29,7 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
 }
 
 export function Punch({ user }: { user: User }) {
-  const c = useTheme();
+  const c = useTheme(), insets = useSafeAreaInsets();
   const [today, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
   const [clock, setClock] = useState(() => new Date()), [refreshing, setRefreshing] = useState(false);
   const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; endTime: string }[]>([]);
@@ -87,12 +89,78 @@ export function Punch({ user }: { user: User }) {
   }
   const hours = schedule.find((s) => s.weekday === (clock.getDay() || 7));
   const todayKey = isoDay(clock);
-  return <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 32, width: '100%', maxWidth: 480, alignSelf: 'center' }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} />}>
-    <Text style={{ color: c.muted, fontSize: 14 }}>{clock.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-    <Text style={{ color: c.text, fontSize: 48, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{clock.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })}</Text>
-    <ErrorText text={error} />{message ? <ListItem index={0}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Feather name="check-circle" size={20} color={c.accent} /><Label>{message}</Label></View></ListItem> : null}
-    {!today ? <Loading /> : <View style={{ gap: 16 }}><Label muted>{!hasArrival ? 'Pas encore pointé' : today.next === 'OUT' ? `Arrivé à ${time(valid.find((p) => p.type === 'IN')!.at)}` : `Dernier pointage à ${time(valid[valid.length - 1]!.at)}`}{hours ? ` · horaire ${hours.startTime}–${hours.endTime}` : ''}</Label><Button height={56} disabled={busy || capturing} title={today.next === 'OUT' ? 'Pointer mon départ' : isReturn ? 'Pointer mon retour' : 'Pointer mon arrivée'} onPress={() => void begin()} /></View>}
-    {capturing && <Card><Title>Photo d’arrivée</Title>{images.length < 3 ? <><Label>{instruction[images.length]}</Label><CameraView ref={camera} facing="front" style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 12, overflow: 'hidden' }} /><Button disabled={busy} title={busy ? 'Préparation…' : `Prendre la photo ${images.length + 1} sur 3`} onPress={() => void capture()} /></> : <><Image source={{ uri: images[0] }} style={{ height: 220, borderRadius: 12 }} resizeMode="cover" /><Label>{result ? faceLabel[result.verdict] : 'Analyse en cours…'}{result?.score !== null && result?.score !== undefined ? ` · ${Math.round(result.score * 100)} %` : ''}</Label><Label muted>Les RH vérifieront votre arrivée, même si la reconnaissance est indisponible.</Label><Button title="Envoyer mon arrivée" disabled={busy || !result} onPress={() => void send('IN', images[0]!, images.slice(1))} /><Button title="Reprendre les photos" secondary disabled={busy} onPress={() => { setImages([]); setResult(null); }} /></>}<Button title="Annuler" secondary disabled={busy} onPress={() => { setCapturing(false); setImages([]); setResult(null); }} /></Card>}
-    <Card><Title>Cette semaine</Title>{week.length ? week.map((d, index) => { const isTodayWaiting = d.workDate === todayKey && !d.firstIn && d.status === 'ABSENT' && (!hours || clock.getHours() * 60 + clock.getMinutes() < Number(hours.endTime.slice(0, 2)) * 60 + Number(hours.endTime.slice(3))); const status = isTodayWaiting ? 'Pas encore pointé' : d.status === 'PRESENT' ? 'Présent' : d.status === 'LATE' ? 'En retard' : d.status === 'ABSENT' ? 'Absent' : d.status === 'LEAVE' ? 'En congé' : d.status === 'HOLIDAY' ? 'Férié' : d.status === 'OFF' ? 'Non travaillé' : 'À venir'; const times = d.firstIn ? `${time(d.firstIn)}${d.lastOut ? ` → ${time(d.lastOut)}` : ''}` : ''; return <ListItem key={d.workDate} index={index}><View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 8 }}><Text style={{ color: c.text, flex: 1 }}>{day(d.workDate)}</Text><Text style={{ color: c.muted, fontVariant: ['tabular-nums'] }}>{times}</Text><Text style={{ color: c.muted, backgroundColor: c.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12 }}>{status}</Text></View></ListItem>; }) : <Label muted>Aucune journée pour cette semaine</Label>}</Card>
+  const firstIn = valid.find((p) => p.type === 'IN'), lastOut = [...valid].reverse().find((p) => p.type === 'OUT');
+  const workedToday = firstIn ? Math.max(0, Math.round(((today?.next === 'OUT' ? clock.getTime() : lastOut ? new Date(lastOut.at).getTime() : clock.getTime()) - new Date(firstIn.at).getTime()) / 60000)) : 0;
+  const state = !today ? '' : !hasArrival ? 'Pas encore pointé' : today.next === 'OUT' ? 'Au bureau' : 'Sorti';
+  const firstName = user.fullName.split(' ')[0];
+  const minutesOf = (d: AttendanceDay) => d.firstIn ? Math.max(0, Math.round(((d.lastOut ? new Date(d.lastOut) : d.workDate === todayKey ? clock : new Date(d.firstIn)).getTime() - new Date(d.firstIn).getTime()) / 60000)) : 0;
+  const target = hours ? Math.max(60, Number(hours.endTime.slice(0, 2)) * 60 + Number(hours.endTime.slice(3)) - Number(hours.startTime.slice(0, 2)) * 60 - Number(hours.startTime.slice(3))) : 540;
+  const scale = Math.max(target, ...week.map(minutesOf));
+  const weekTotal = week.reduce((n, d) => n + minutesOf(d), 0);
+  return <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 130, gap: 18, width: '100%', maxWidth: 520, alignSelf: 'center' }} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl tintColor={c.accent} colors={[c.accent]} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} />}>
+
+    <ListItem index={1}><Card tone="accent" style={{ padding: 22, gap: 18, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 220, height: 220, borderRadius: 110, borderWidth: 28, borderColor: 'rgba(255,255,255,0.10)' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: 30, bottom: -90, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: today?.next === 'OUT' ? c.cyan : 'rgba(255,255,255,0.7)' }} /><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{state || 'Chargement'}</Text></View>
+        <View style={{ flex: 1 }} />
+        {hours && <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '600' }}>Horaire {hours.startTime}–{hours.endTime}</Text>}
+      </View>
+      <Clock size={58} color="#ffffff" align="flex-start" />
+      {!today ? <View style={{ height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.18)' }} /> :
+        <Button light height={56} icon={today.next === 'OUT' ? 'log-out' : isReturn ? 'log-in' : 'camera'} disabled={busy || capturing} title={busy ? 'Envoi…' : today.next === 'OUT' ? 'Pointer mon départ' : isReturn ? 'Pointer mon retour' : 'Pointer mon arrivée'} onPress={() => void begin()} />}
+      {!hasArrival && today && <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center', marginTop: -6 }}>Une photo est prise pour confirmer votre arrivée</Text>}
+    </Card></ListItem>
+
+    <ErrorText text={error} /><Notice text={message} />
+
+    {capturing && <ListItem index={0}><Card style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Title>Photo d’arrivée</Title><View style={{ flex: 1 }} /><Pill text={`${Math.min(images.length + 1, 3)} / 3`} tone="accent" dot={false} /></View>
+      {images.length < 3 ? <>
+        <View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < images.length ? c.accent : i === images.length ? c.text2 : c.sunken }} />)}</View>
+        <Text style={{ color: c.text, fontSize: 16, fontWeight: '600', textAlign: 'center' }}>{instruction[images.length]}</Text>
+        <View style={{ borderRadius: 24, overflow: 'hidden', borderWidth: 3, borderColor: c.accent }}><CameraView ref={camera} facing="front" style={{ width: '100%', aspectRatio: 3 / 4 }} /></View>
+        <Button disabled={busy} icon="aperture" title={busy ? 'Préparation…' : 'Prendre la photo'} onPress={() => void capture()} />
+      </> : <>
+        <Image source={{ uri: images[0] }} style={{ height: 240, borderRadius: 20 }} resizeMode="cover" />
+        <View style={{ alignItems: 'center', gap: 6 }}>{result ? <Pill text={faceLabel[result.verdict]} tone={result.verdict === 'MATCH' ? 'ok' : result.verdict === 'UNAVAILABLE' ? 'neutral' : 'warn'} /> : <Pill text="Analyse en cours…" tone="accent" />}{result?.score !== null && result?.score !== undefined && <Text style={{ color: c.muted, fontSize: 12 }}>Ressemblance {Math.round(result.score * 100)} %</Text>}</View>
+        <Label muted style={{ textAlign: 'center' }}>Les RH vérifieront votre arrivée, même si la reconnaissance est indisponible.</Label>
+        <Button title={busy ? 'Envoi…' : 'Envoyer mon arrivée'} icon="send" disabled={busy || !result} onPress={() => void send('IN', images[0]!, images.slice(1))} />
+        <Button title="Reprendre les photos" secondary disabled={busy} onPress={() => { setImages([]); setResult(null); }} />
+      </>}
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setCapturing(false); setImages([]); setResult(null); }} style={{ alignSelf: 'center', padding: 10 }}><Text style={{ color: c.muted, fontWeight: '600' }}>Annuler</Text></Pressable>
+    </Card></ListItem>}
+
+    <ListItem index={2} style={{ flexDirection: 'row', gap: 10 }}>
+      <Stat icon="log-in" label="Arrivée" value={firstIn ? time(firstIn.at) : '--:--'} />
+      <Stat icon="log-out" label="Départ" value={lastOut && today?.next !== 'OUT' ? time(lastOut.at) : '--:--'} />
+      <Stat icon="clock" label="Au bureau" value={firstIn ? duration(workedToday) : '0 min'} />
+    </ListItem>
+
+    <ListItem index={3}><Card style={{ gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}><Title>Cette semaine</Title><Text style={{ color: c.muted, fontSize: 13, marginTop: 2 }}>Temps au bureau par jour</Text></View>
+        <View style={{ alignItems: 'flex-end' }}><Text style={{ color: c.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{duration(weekTotal)}</Text><Text style={{ color: c.muted, fontSize: 11 }}>au total</Text></View>
+      </View>
+      {!week.length ? <Loading rows={1} /> : <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 150, gap: 10 }}>
+        {week.map((d) => { const m = minutesOf(d), isToday = d.workDate === todayKey, future = d.workDate > todayKey; const tone = d.status === 'LATE' ? c.warn : d.status === 'ABSENT' && !isToday ? c.danger : d.status === 'LEAVE' || d.status === 'HOLIDAY' ? c.cyan : c.accent; const label = new Date(`${d.workDate}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''); return <View key={d.workDate} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: isToday ? c.accent : c.muted, fontSize: 10, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{m ? duration(m).replace(' min', 'm').replace(' h ', 'h') : ''}</Text>
+          <View style={{ width: '100%', maxWidth: 34, height: 100, borderRadius: 12, backgroundColor: future ? c.bg : c.sunken, justifyContent: 'flex-end', overflow: 'hidden' }}>
+            <Bar ratio={m / scale} color={isToday ? c.accent : d.status === 'ABSENT' && !isToday ? c.line : '#c9c9d6'} />
+          </View>
+          <View style={{ width: 34, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: isToday ? c.accent : 'transparent' }}><Text style={{ color: isToday ? '#fff' : c.text2, fontSize: 12, fontWeight: '700', textTransform: 'capitalize' }}>{label.slice(0, 3)}</Text></View>
+        </View>; })}
+      </View>}
+      <View style={{ flexDirection: 'row', gap: 16 }}>{[[c.accent, 'Aujourd’hui'], ['#c9c9d6', 'Jours passés']].map(([color, text]) => <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} /><Text style={{ color: c.muted, fontSize: 11 }}>{text}</Text></View>)}</View>
+    </Card></ListItem>
   </ScrollView>;
+}
+
+/** Barre verticale qui pousse depuis le bas. */
+function Bar({ ratio, color }: { ratio: number; color: string }) {
+  const h = useSharedValue(0);
+  useEffect(() => { h.value = withTiming(Math.max(0, Math.min(1, ratio)), { duration: 700, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }); }, [ratio, h]);
+  const style = useAnimatedStyle(() => ({ height: `${h.value * 100}%` }));
+  return <Animated.View style={[{ width: '100%', borderRadius: 12, backgroundColor: color }, style]} />;
 }

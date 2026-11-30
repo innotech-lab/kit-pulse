@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Icon as Feather, type IconName } from './icons';
 import { LeaveRequestInput, type Leave, type LeaveKind, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { confirmAction } from './Lists';

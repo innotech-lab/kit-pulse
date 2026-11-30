@@ -1,6 +1,6 @@
 {
-  "schema": "a6407ae16725d60acefd639a8ef148b6bd83d234af8047300b5c7450d1d29074",
-  "data": "12192cb50ba6ec32f30e5bb6ceb7bdefd7579c9b7ac76248e0593d0f3eec0fe3",
+  "schema": "544ccf4085b158c4c3c2fd94abde01700a661b3b38488f10670512f16dbd784a",
+  "data": "79dd16748960984c15a5dfc2c5a49a1b7cffe6dd6cdedab6a541d14a27a2c45b",
   "rows": {
     "audit_log": 0,
     "availability": 7,
@@ -15,7 +15,8 @@
     "notifications": 0,
     "punch_rejections": 0,
     "punches": 23,
-    "schema_migrations": 7,
+    "push_tokens": 0,
+    "schema_migrations": 8,
     "settings": 4,
     "task_updates": 0,
     "tasks": 4,

@@ -54,6 +54,8 @@ export const ROUTES: RouteDef[] = [
   r('Codex', 'notifications', 'delete', '/read', 'ALL', 'V2-L6', 'Effacer mes notifications lues'),
   r('Codex', 'notifications', 'post', '/:id/read', 'ALL', 'V2-L6', 'Marquer une notification comme lue'),
   r('Codex', 'notifications', 'post', '/read-all', 'ALL', 'V2-L6', 'Tout marquer comme lu'),
+  r('Claude', 'notifications', 'post', '/push-token', 'ALL', 'MOB-01', 'Enregistrer le jeton push du telephone'),
+  r('Claude', 'notifications', 'delete', '/push-token', 'ALL', 'MOB-01', 'Retirer le jeton push du telephone (deconnexion)'),
   r('Dancile', 'attendance', 'get', '/me', 'ALL', 'ATT-001', 'Mes journees'),
   r('Dancile', 'attendance', 'get', '/', HR, 'ATT-002', 'Journees de toute une equipe'),
   r('Dancile', 'attendance', 'get', '/schedule', 'PUBLIC', 'ATT-003', 'Horaire de travail (public : affiche sur la page de connexion)'),

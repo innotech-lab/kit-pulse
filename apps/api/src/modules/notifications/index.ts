@@ -1,5 +1,5 @@
 // V2-L6 (Codex) : notifications personnelles. Creation : core/notify.ts (notify, notifyRoles).
-import { Id, NotificationList } from '@kit-pulse/contracts';
+import { Id, NotificationList, PushTokenInput, PushTokenRemoveInput } from '@kit-pulse/contracts';
 import type { Ctx } from '../../core/context.ts';
 import { notFound } from '../../core/errors.ts';
 import { createModule, parse } from '../../core/module.ts';
@@ -16,6 +16,16 @@ export default function notificationsModule(ctx: Ctx) {
   route('delete', '/read', ({ user }) => {
     const result = ctx.db.prepare('DELETE FROM notifications WHERE user_id = ? AND read_at IS NOT NULL').run(user.id);
     return { deleted: Number(result.changes) };
+  });
+  // Téléphone de l'app mobile : un jeton appartient au dernier compte connecté dessus.
+  route('post', '/push-token', ({ user, body }) => {
+    const input = parse(PushTokenInput, body), at = ctx.now().toISOString();
+    ctx.db.prepare(`INSERT INTO push_tokens (token, user_id, platform, created_at, last_seen_at) VALUES (?,?,?,?,?)
+      ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform, last_seen_at = excluded.last_seen_at`).run(input.token, user.id, input.platform, at, at);
+  });
+  route('delete', '/push-token', ({ user, body }) => {
+    const input = parse(PushTokenRemoveInput, body);
+    ctx.db.prepare('DELETE FROM push_tokens WHERE token = ? AND user_id = ?').run(input.token, user.id);
   });
   route('post', '/read-all', ({ user }) => {
     ctx.db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL').run(ctx.now().toISOString(), user.id);
