@@ -8,4 +8,4 @@
 - Hors périmètre mobile : mise à jour nécessaire de package-lock.json racine (nouveau workspace) ; aucune modification API.
 - Aperçu web : http://127.0.0.1:8082, API et base temporaires. Le fichier ignoré apps/mobile/.env.local pointe vers cet aperçu ; le retirer avant le test Expo Go sur téléphone pour utiliser l'API configurée.
 
-MOBILE PRÊT pour les essais sur téléphone ; le fonctionnement natif reste à confirmer sur l'appareil de Francis.
+Revue en cours : connexion et pointage adaptés aux retours de Claude ; validation visuelle et motion à poursuivre avant les essais sur téléphone.

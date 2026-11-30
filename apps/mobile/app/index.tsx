@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { NotificationList, User } from '@kit-pulse/contracts';
 import { api } from '../src/api';
@@ -10,8 +11,8 @@ import { Punch } from '../src/Punch';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { ThemeProvider, useTheme } from '../src/ui';
 
-type Page = 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'attendance' | 'presences' | 'devices';
-const labels: Record<Page, string> = { pointage: 'Pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils' };
+type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'attendance' | 'presences' | 'devices';
+const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils' };
 function pagesFor(user: User): Page[] {
   const mine: Page[] = user.role === 'ADMIN' ? [] : ['pointage', 'tasks', 'attendance'];
   const manager: Page[] = user.role === 'ADMIN' || user.role === 'HR' ? ['arrivees', 'reviews', 'presences'] : [];
@@ -25,7 +26,7 @@ function Home() {
   if (!ready) return <SessionLoading />;
   if (!user) return <SignIn />;
   if (user.mustChangePassword) return <ChangePassword />;
-  const pages = pagesFor(user), current = page && pages.includes(page) ? page : pages[0]!;
+  const pages = pagesFor(user), current = page === 'plus' ? 'plus' : page && pages.includes(page) ? page : pages[0]!;
   function navigate(link: string) {
     const destination = link.replace(/^#/, '').split('/')[0] ?? '';
     if (destination === 'admin') { if (user?.role === 'ADMIN' && link.startsWith('#admin/devices')) setPage('devices'); else setLogoutError('Cette page d’administration n’est pas encore disponible sur mobile.'); return; }
@@ -35,6 +36,7 @@ function Home() {
   }
   let content: React.ReactNode;
   switch (current) {
+    case 'plus': content = <ScrollView contentContainerStyle={{ padding: 20, gap: 8 }}><Text accessibilityRole="header" style={{ color: c.text, fontSize: 24, fontWeight: '600', marginBottom: 12 }}>Plus</Text>{pages.filter((name) => !['pointage', 'tasks', 'agenda', 'conges'].includes(name)).map((name) => <Pressable key={name} accessibilityRole="button" onPress={() => { setPage(name); setLogoutError(''); }} style={{ minHeight: 52, padding: 14, borderBottomWidth: 1, borderColor: c.line }}><Text style={{ color: c.text }}>{labels[name]}{name === 'notifications' && unread ? ` / ${unread}` : ''}</Text></Pressable>)}<Pressable accessibilityRole="button" onPress={() => void logout().then(() => setPage(null)).catch((e: Error) => setLogoutError(e.message))} style={{ minHeight: 52, padding: 14 }}><Text style={{ color: c.text }}>Déconnexion</Text></Pressable>{logoutError ? <Text accessibilityRole="alert" style={{ color: c.danger }}>{logoutError}</Text> : null}</ScrollView>; break;
     case 'pointage': content = <Punch user={user} />; break;
     case 'dashboard': content = <Dashboard user={user} />; break;
     case 'tasks': content = <Tasks />; break;
@@ -48,6 +50,7 @@ function Home() {
     case 'presences': content = <PresenceHistory team />; break;
     case 'devices': content = <Devices />; break;
   }
-  return <View style={{ flex: 1, backgroundColor: c.bg }}><View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, backgroundColor: c.surface, borderBottomWidth: 1, borderColor: c.line }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><Text style={{ color: c.text, fontWeight: '600', flex: 1 }}>KIT-Pulse · {user.fullName}</Text><Text accessibilityRole="button" onPress={() => void logout().then(() => setPage(null)).catch((e: Error) => setLogoutError(e.message))} style={{ color: c.muted, padding: 12 }}>Déconnexion</Text></View>{logoutError ? <Text accessibilityRole="alert" style={{ color: c.danger }}>{logoutError}</Text> : null}<ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"><View style={{ flexDirection: 'row', gap: 8 }}>{pages.map((name) => <Text key={name} accessibilityRole="button" accessibilityState={{ selected: current === name }} onPress={() => { setPage(name); setLogoutError(''); }} style={{ color: current === name ? c.onAccent : c.text, backgroundColor: current === name ? c.accent : c.surface, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 14, minHeight: 48 }}>{labels[name]}{name === 'notifications' && unread ? ` · ${unread}` : ''}</Text>)}</View></ScrollView></View><View style={{ flex: 1 }} key={current}>{content}</View></View>;
+  const tabs = ([{ page: 'pointage', icon: 'clock' }, { page: 'tasks', icon: 'check-square' }, { page: 'agenda', icon: 'calendar' }, { page: 'conges', icon: 'sun' }, { page: 'plus', icon: 'more-horizontal' }] as { page: Page; icon: keyof typeof Feather.glyphMap }[]).filter((tab) => tab.page === 'plus' || pages.includes(tab.page));
+  return <View style={{ flex: 1, backgroundColor: c.bg }}><View style={{ flex: 1 }} key={current}>{content}</View><View style={{ flexDirection: 'row', backgroundColor: c.surface, borderTopWidth: 1, borderColor: c.line }}>{tabs.map((tab) => { const selected = tab.page === current || (tab.page === 'plus' && !['pointage', 'tasks', 'agenda', 'conges'].includes(current)); return <Pressable key={tab.page} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => { setPage(tab.page); setLogoutError(''); }} style={{ flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3 }}><View><Feather name={tab.icon} size={21} color={selected ? c.accent : c.muted} />{tab.page === 'plus' && unread > 0 && <View style={{ position: 'absolute', right: -9, top: -5, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.onAccent, fontSize: 10, fontWeight: '600' }}>{unread > 99 ? '99+' : unread}</Text></View>}</View><Text style={{ color: selected ? c.accent : c.muted, fontSize: 11 }}>{labels[tab.page]}</Text></Pressable>; })}</View></View>;
 }
 export default function Index() { return <SafeAreaProvider><ThemeProvider><SafeAreaView style={{ flex: 1 }}><SessionProvider><Home /></SessionProvider></SafeAreaView></ThemeProvider></SafeAreaProvider>; }
