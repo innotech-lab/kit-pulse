@@ -121,7 +121,7 @@ function AgendaPage() {
         <span className="cal-tasks-label">Tâches</span>
         {days.map((d) => { const key = dateKey(d); const list = tasks.filter((t) => !t.startTime && onDay(t, key)); return <div key={key} className={`cal-tasks-day${key === today ? ' is-today' : ''}`}>
           {list.slice(0, 3).map((t) => <button key={t.id} type="button" className={`cal-task is-${t.status.toLowerCase()}${t.late ? ' is-late' : ''}`} onClick={() => setTask(t)} title={t.title}>
-            <Icon name={t.status === 'DONE' ? 'check' : 'tasks'} size={12} /><span>{t.title}</span>{t.openEnded && key === t.until && <em aria-label="sans échéance">→</em>}
+            <Icon name={t.status === 'DONE' ? 'tasks' : 'square'} size={12} /><span>{t.title}</span>{t.openEnded && key === t.until && <em aria-label="sans échéance">→</em>}
           </button>)}
           {list.length > 3 && <button type="button" className="cal-task-more" onClick={() => setTask(list[3]!)}>+{list.length - 3} autre{list.length > 4 ? 's' : ''}</button>}
         </div>; })}
@@ -131,15 +131,16 @@ function AgendaPage() {
         {days.map((d) => { const key = dateKey(d); const mine = (events ?? []).filter((e) => local(e.startsAt).date === key); return <div key={key} className={`cal-col${key === today ? ' is-today' : ''}`}>
           {Array.from({ length: SPAN / 30 }, (_, i) => START + i * 30).map((m) => <button key={m} type="button" className="cal-slot" aria-label={`Ajouter un événement le ${d.toLocaleDateString('fr', { weekday: 'long', day: 'numeric' })} à ${hm(m)}`} onClick={() => openSlot(key, m)}><span>{hm(m)}</span></button>)}
           {mine.map((e) => { const s = Math.max(START, minOf(new Date(e.startsAt))); const en = Math.min(END, local(e.endsAt).date === key ? minOf(new Date(e.endsAt)) : END); if (en <= s) return null; const short = en - s < 45; return <button key={e.id} type="button" className={`cal-event kind-${e.kind.toLowerCase()}${short ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => openEvent(e)}>
-            <strong>{e.title}</strong><span className="mono">{hm(s)}–{hm(en)}{e.location ? ` · ${e.location}` : ''}</span>
+            <strong>{e.title}</strong><span><b className="cal-kind">{KINDS[e.kind]}</b> <span className="mono">{hm(s)}–{hm(en)}</span>{e.location ? ` · ${e.location}` : ''}</span>
           </button>; })}
           {tasks.filter((t) => t.startTime && t.endTime && slotOnDay(t, key)).map((t) => { const s = Math.max(START, toMin(t.startTime!)); const en = Math.min(END, toMin(t.endTime!)); if (en <= s) return null; return <button key={`t${t.id}`} type="button" className={`cal-event kind-task is-${t.status.toLowerCase()}${en - s < 45 ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => setTask(t)}>
-            <strong><Icon name={t.status === 'DONE' ? 'check' : 'tasks'} size={12} /> {t.title}</strong><span className="mono">{t.startTime}–{t.endTime} · {t.progress} %</span>
+            <strong><Icon name={t.status === 'DONE' ? 'tasks' : 'square'} size={13} /> {t.title}</strong><span>Tâche · <span className="mono">{t.startTime}–{t.endTime} · {t.progress} %</span></span>
+            <i className="cal-task-bar" style={{ width: `${t.progress}%` }} />
           </button>; })}
           {key === today && nowMin >= START && nowMin <= END && <span className="cal-now" style={{ top: `${((nowMin - START) / SPAN) * 100}%` }} />}
         </div>; })}
       </div>
-      <p className="cal-hint">{events === null ? 'Chargement de la semaine…' : 'Les tâches de « Mes tâches » s’affichent automatiquement : en haut si elles n’ont pas de créneau, dans la grille sinon · cliquez sur un créneau libre pour ajouter un événement'}</p>
+      <p className="cal-hint"><span className="cal-legend"><span className="cal-legend-event" />Événement de l’agenda</span><span className="cal-legend"><span className="cal-legend-task"><Icon name="square" size={11} /></span>Tâche (depuis Mes tâches)</span><span>{events === null ? 'Chargement de la semaine…' : 'Cliquez sur un créneau libre pour ajouter un événement'}</span></p>
     </section>
 
     <Modal open={!!form} dismissible={false} onClose={close} title={editing ? 'Modifier l’événement' : 'Nouvel événement'}
