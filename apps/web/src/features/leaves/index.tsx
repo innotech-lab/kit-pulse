@@ -186,7 +186,7 @@ function DecisionModal({ leave, onClose, onDone }: { leave: Leave; onClose: () =
   const pdf = <Button variant="secondary" icon="download" className="push-left" onClick={() => exportLeavePdf(leave, user?.fullName ?? 'KIT-Pulse')}>Exporter en PDF</Button>;
   const g = granted(leave);
   const [from, setFrom] = useState(g.from), [to, setTo] = useState(g.to);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(''), [refusing, setRefusing] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const pending = leave.status === 'PENDING';
   const running = leave.status === 'APPROVED' && g.to >= localToday();
@@ -205,21 +205,28 @@ function DecisionModal({ leave, onClose, onDone }: { leave: Leave; onClose: () =
   }
   return <Modal open size="lg" dismissible={false} title={`${KIND_LABEL[leave.kind]} · ${leave.fullName}`}
     meta={`Demandé ${period(leave.startDate, leave.endDate)} · reçu le ${fr(leave.createdAt.slice(0, 10))}`} onClose={() => { if (!busy) onClose(); }}
-    footer={pending ? <>
+    footer={pending && refusing ? <>
+      <Button variant="secondary" disabled={busy} onClick={() => { setRefusing(false); setError(''); }}>Annuler le refus</Button>
+      <Button variant="danger" icon="x" disabled={busy || note.trim().length < 3} onClick={() => void reject()}>{busy ? 'Enregistrement…' : 'Refuser le congé'}</Button>
+    </> : pending ? <>
       {pdf}
-      <Button variant="danger" icon="x" disabled={busy} onClick={() => void reject()}>Refuser</Button>
+      <Button variant="danger" icon="x" disabled={busy} onClick={() => { setRefusing(true); setError(''); }}>Refuser</Button>
       <Button icon="check" disabled={busy || !from || !to || from > to} onClick={() => void act({ status: 'APPROVED', grantedStart: from, grantedEnd: to, note: note.trim() || null }, 'decision', 'Congé accordé, la personne est notifiée')}>{busy ? 'Enregistrement…' : 'Accorder le congé'}</Button>
     </> : <>{pdf}{running && <Button variant="danger" disabled={busy} onClick={() => void cancel()}>{g.from <= localToday() ? 'Arrêter le congé (retour anticipé)' : 'Annuler le congé'}</Button>}</>}>
     {error && <Notice tone="danger">{error}</Notice>}
     <div className="leave-decide">
       <Letter leave={leave} />
       <aside className="leave-side">
-        {pending ? <>
+        {pending && refusing ? <>
+          <h3>Refuser la demande</h3>
+          <label className="field">Motif du refus<textarea autoFocus required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="La personne verra ce motif" /></label>
+          <small className="muted">La personne est notifiée du refus et du motif.</small>
+        </> : pending ? <>
           <h3>Décision</h3>
           <Field label="Accordé du" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
           <Field label="Au (inclus)" type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />
           {(from !== leave.startDate || to !== leave.endDate) && <Notice tone="warn">Dates différentes de la demande : la personne verra « dates ajustées ».</Notice>}
-          <label className="field">Message à la personne<textarea maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Obligatoire en cas de refus" /></label>
+          <label className="field">Message à la personne<textarea maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Facultatif" /></label>
           <small className="muted">Accordé, le congé est pris en compte automatiquement : ses jours ne seront ni des absences ni des retards.</small>
         </> : <>
           <Decision leave={leave} />

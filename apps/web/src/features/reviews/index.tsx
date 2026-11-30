@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Justification } from '@kit-pulse/contracts';
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
-import { Avatar, Button, Card, Empty, Loading, Notice, Page, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
+import { Avatar, Button, Card, Empty, Loading, Modal, Notice, Page, Tag, TextArea, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
 import { pendingReviews, requiresRefusalConfirmation, REVIEW_ROLES } from './model.ts';
 import { apiErrorMessage, isDevelopmentNotImplemented } from '../team/feedback.ts';
 
@@ -19,6 +19,7 @@ function ReviewsPage() {
   const [notice, setNotice] = useState('');
   const [names, setNames] = useState<Record<number, string>>({});
   const { confirm, dialog } = useConfirm();
+  const [refusing, setRefusing] = useState<Justification | null>(null), [note, setNote] = useState('');
   useEffect(() => { api<{ id: number; fullName: string }[]>('GET', '/users/directory').then((d) => setNames(Object.fromEntries(d.map((u) => [u.id, u.fullName])))).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -30,12 +31,13 @@ function ReviewsPage() {
 
   useAutoRefresh(() => api<Justification[]>('GET', '/justifications', { mock: MOCK }).then((data) => { if (data !== MOCK) setItems(data); }).catch(() => {}));
 
-  async function review(item: Justification, status: 'ACCEPTED' | 'REJECTED') {
+  async function review(item: Justification, status: 'ACCEPTED' | 'REJECTED', reason: string | null = null) {
     if (requiresRefusalConfirmation(status) && !(await confirm({ title: 'Refuser cette justification ?', message: `${names[item.userId] ?? 'La personne'} verra la demande comme refusée et la journée restera non justifiée.`, confirmLabel: 'Refuser', danger: true }))) return;
     setBusyId(item.id); setError(''); setNotice('');
     try {
-      await api('POST', `/justifications/${item.id}/review`, { body: { status, note: null } });
-      setItems((old) => old.map((j) => j.id === item.id ? { ...j, status } : j));
+      await api('POST', `/justifications/${item.id}/review`, { body: { status, note: reason } });
+      setItems((old) => old.map((j) => j.id === item.id ? { ...j, status, reviewNote: reason } : j));
+      setRefusing(null);
       setNotice('Décision enregistrée.');
     } catch (e) {
       if (e instanceof ApiError && isDevelopmentNotImplemented(e.status, import.meta.env.DEV)) {
@@ -59,13 +61,19 @@ function ReviewsPage() {
         <blockquote className="review-reason">{item.reason}</blockquote>
         <div className="feature-actions">
           <Button icon="check" disabled={busyId !== null} onClick={() => void review(item, "ACCEPTED")}>{busyId === item.id ? "Enregistrement…" : "Accepter"}</Button>
-          <Button variant="danger" icon="x" disabled={busyId !== null} onClick={() => void review(item, "REJECTED")}>Refuser</Button>
+          <Button variant="danger" icon="x" disabled={busyId !== null} onClick={() => { setError(''); setNote(''); setRefusing(item); }}>Refuser</Button>
         </div>
       </li>)}</ul>}
     {done.length > 0 && <Card title="Déjà traitées" meta={`${done.length}`}>
       <div className="table-scroll"><table><thead><tr><th>Personne</th><th>Jour</th><th>Type</th><th>Décision</th></tr></thead>
         <tbody>{done.map((j) => <tr key={j.id}><td>{who(j.userId)}</td><td>{day(j.workDate)}</td><td>{j.kind === "LATE" ? "Retard" : "Absence"}</td><td><Tag tone={j.status === "ACCEPTED" ? "ok" : "danger"}>{j.status === "ACCEPTED" ? "Acceptée" : "Refusée"}</Tag></td></tr>)}</tbody></table></div>
     </Card>}
+    <Modal open={!!refusing} dismissible={false} onClose={() => setRefusing(null)} title="Refuser cette justification"
+      meta={refusing ? `${who(refusing.userId)} · ${refusing.kind === 'LATE' ? 'Retard' : 'Absence'} du ${day(refusing.workDate)}` : undefined}
+      footer={<><Button variant="secondary" onClick={() => setRefusing(null)}>Annuler</Button><Button variant="danger" icon="x" disabled={note.trim().length < 3 || busyId !== null} onClick={() => refusing && void review(refusing, 'REJECTED', note.trim())}>{busyId !== null ? 'Enregistrement…' : 'Refuser'}</Button></>}>
+      {refusing && <blockquote className="review-reason">{refusing.reason}</blockquote>}
+      <TextArea label="Motif du refus" required maxLength={500} autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="La personne verra ce motif" />
+    </Modal>
     {dialog}
     <small>Réservé aux rôles ADMIN et RH. Chaque décision est enregistrée et tracée par le serveur ; on ne traite jamais sa propre justification.</small>
   </Page>;
