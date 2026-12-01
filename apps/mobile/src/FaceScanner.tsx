@@ -45,13 +45,15 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   const [size, setSize] = useState({ w: 1, h: 1 }), firstSide = useRef<number>(0), holdSince = useRef<number | null>(null);
   const ring = useSharedValue(0), flash = useSharedValue(0), pulse = useSharedValue(1);
   const step = steps[Math.min(photos.length, steps.length - 1)]!;
-  const doneRef = useRef(false);
+  const doneRef = useRef(false), busyRef = useRef(false), photosRef = useRef<string[]>([]), pauseUntil = useRef(0);
   useEffect(() => { pulse.value = withRepeat(withSequence(withTiming(1.03, { duration: 900 }), withTiming(1, { duration: 900 })), -1, false); }, [pulse]);
 
   async function keep(uri: string) {
-    const photo = await toJpeg(uri, photos.length ? otherWidth : firstWidth);
-    const next = [...photos, photo];
-    setPhotos(next); holdSince.current = null; ring.value = 0;
+    // Toujours la liste à jour (référence) : sinon chaque photo remplace la précédente et le scan tourne en rafale.
+    const photo = await toJpeg(uri, photosRef.current.length ? otherWidth : firstWidth);
+    const next = [...photosRef.current, photo];
+    photosRef.current = next; setPhotos(next); holdSince.current = null; ring.value = 0;
+    pauseUntil.current = Date.now() + 1200; // courte pause avant l'étape suivante
     if (next.length >= steps.length && !doneRef.current) { doneRef.current = true; onDone(next); }
   }
   function flashNow() { flash.value = withSequence(withTiming(1, { duration: 60 }), withTiming(0, { duration: 260 })); }
@@ -64,17 +66,17 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   const photoOutput = VC?.usePhotoOutput(photoOptions);
   useEffect(() => { if (permission && !permission.hasPermission) void permission.requestPermission(); }, [permission?.hasPermission]);
   async function captureNative() {
-    if (shooting || !photoOutput) return;
-    setShooting(true); setError(''); flashNow();
+    if (busyRef.current || doneRef.current || !photoOutput) return;
+    busyRef.current = true; setShooting(true); setError(''); flashNow();
     // La caméra peut être en train de se (re)brancher : on réessaie quelques fois avant d'abandonner.
     for (let i = 0; i < 4; i++) {
       try { const p = await photoOutput.capturePhoto({}, {}); const path = await p.saveToTemporaryFileAsync(); await keep(path.startsWith('file://') ? path : `file://${path}`); break; }
       catch (e) { console.warn('[FaceScanner] capture', i, e instanceof Error ? e.message : String(e)); if (i === 3) { setError('La photo n’a pas pu être prise, gardez la position un instant'); holdSince.current = null; } else await new Promise((r) => setTimeout(r, 350)); }
     }
-    setShooting(false);
+    busyRef.current = false; setShooting(false);
   }
   function onFaces(faces: { bounds: { x: number; y: number; width: number; height: number }; yawAngle: number; rollAngle: number; pitchAngle: number }[]) {
-    if (shooting || doneRef.current) return;
+    if (busyRef.current || doneRef.current || Date.now() < pauseUntil.current) return;
     const f = faces[0];
     const fail = (t: string) => { setTip(t); setOk(false); holdSince.current = null; ring.value = withTiming(0, { duration: 150 }); };
     if (!f) { setYaw(null); return fail('Placez votre visage dans l’ovale'); }
