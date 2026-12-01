@@ -1,7 +1,7 @@
 // Scanner de visage plein écran. Détection réelle sur le téléphone (VisionCamera + Google ML Kit) :
 // la photo se prend toute seule quand la bonne position est tenue un court instant. Consignes en direct
 // (cadrage, distance, tête droite, pas de profil) et jauge de rotation. Sans détection (Expo Go) : compte à rebours.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { CameraView } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -63,9 +63,12 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   async function captureNative() {
     if (shooting || !photoOutput) return;
     setShooting(true); setError(''); flashNow();
-    try { const p = await photoOutput.capturePhoto({}, {}); const path = await p.saveToTemporaryFileAsync(); await keep(path.startsWith('file://') ? path : `file://${path}`); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Capture impossible'); }
-    finally { setShooting(false); }
+    // La caméra peut être en train de se (re)brancher : on réessaie quelques fois avant d'abandonner.
+    for (let i = 0; i < 4; i++) {
+      try { const p = await photoOutput.capturePhoto({}, {}); const path = await p.saveToTemporaryFileAsync(); await keep(path.startsWith('file://') ? path : `file://${path}`); break; }
+      catch { if (i === 3) { setError('La photo n’a pas pu être prise, gardez la position un instant'); holdSince.current = null; } else await new Promise((r) => setTimeout(r, 350)); }
+    }
+    setShooting(false);
   }
   function onFaces(faces: { bounds: { x: number; y: number; width: number; height: number }; yawAngle: number; rollAngle: number; pitchAngle: number }[]) {
     if (shooting || doneRef.current) return;
@@ -94,7 +97,11 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
     if (holdSince.current === null) { holdSince.current = Date.now(); ring.value = 0; ring.value = withTiming(1, { duration: HOLD_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }); }
     else if (Date.now() - holdSince.current >= HOLD_MS) { if (step.target === 'side') firstSide.current = sign; void captureNative(); }
   }
-  const faceOutput = FD?.useFaceDetectorOutput({ performanceMode: 'fast', runClassifications: false, runLandmarks: false, runContours: false, onFacesDetected: onFaces as never, onError: () => {} } as never);
+  // Analyseur créé une seule fois : la fonction appelée passe par une référence, sinon la caméra se rebranche à chaque image.
+  const onFacesRef = useRef(onFaces); onFacesRef.current = onFaces;
+  const faceOptions = useMemo(() => ({ performanceMode: 'fast', runClassifications: false, runLandmarks: false, runContours: false, onFacesDetected: (f: never) => onFacesRef.current(f), onError: () => {} }), []);
+  const faceOutput = FD?.useFaceDetectorOutput(faceOptions as never);
+  const outputs = useMemo(() => [photoOutput, faceOutput].filter(Boolean), [photoOutput, faceOutput]);
 
   // ---------- Repli sans détection : compte à rebours ----------
   const camera = useRef<CameraView>(null), [ready, setReady] = useState(false);
@@ -117,7 +124,7 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
 
   return <View style={{ flex: 1 }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
     {native && device && permission?.hasPermission && photoOutput && faceOutput
-      ? <NativeCamera style={{ flex: 1, transform: [{ scaleX: -1 }] }} device={device} isActive outputs={[photoOutput, faceOutput]} />
+      ? <NativeCamera style={{ flex: 1, transform: [{ scaleX: -1 }] }} device={device} isActive outputs={outputs} />
       : native ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Spinner color="#fff" /></View>
       : <CameraView ref={camera} facing="front" style={{ flex: 1, transform: [{ scaleX: -1 }] }} onCameraReady={() => setReady(true)} />}
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#fff' }, flashStyle]} />
