@@ -16,9 +16,9 @@ export function notify(ctx: Ctx, userIds: number[], n: NotifyInput): void {
 }
 
 /** Envoie aussi la notification sur les téléphones (service push d'Expo), sans bloquer la requête.
- *  Seulement en production : les tests et le développement n'appellent pas le réseau. */
+ *  En production, ou en démo avec PUSH_ENABLED=true : les tests n'appellent jamais le réseau. */
 function sendPush(ctx: Ctx, userIds: number[], n: NotifyInput): void {
-  if (!ctx.config.production || !userIds.length) return;
+  if (!ctx.config.pushEnabled || !userIds.length) return;
   const rows = ctx.db.prepare(`SELECT token, user_id FROM push_tokens WHERE user_id IN (${userIds.map(() => '?').join(',')})`).all(...userIds) as { token: string; user_id: number }[];
   if (!rows.length) return;
   const unread = new Map((ctx.db.prepare(`SELECT user_id, COUNT(*) AS n FROM notifications WHERE read_at IS NULL AND user_id IN (${userIds.map(() => '?').join(',')}) GROUP BY user_id`).all(...userIds) as { user_id: number; n: number }[]).map((r) => [r.user_id, r.n]));
