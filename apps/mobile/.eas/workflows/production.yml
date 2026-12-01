@@ -1,0 +1,54 @@
+# Mise en production automatique de l'app mobile, à chaque push sur `main` qui touche l'app.
+# - Le code natif n'a pas changé (même empreinte qu'un APK déjà compilé) → simple mise à jour (EAS Update) :
+#   les téléphones affichent la fenêtre « Nouvelle mise à jour ».
+# - Le code natif a changé (nouveau module, icône, autorisation…) → nouvel APK de production à installer.
+# Rappel : déployer le serveur AVANT de pousser sur main, sinon l'app appellerait des routes absentes.
+name: Production mobile
+
+on:
+  push:
+    branches: ['main']
+    paths: ['apps/mobile/**', 'packages/contracts/**']
+
+concurrency:
+  cancel_in_progress: true
+  group: ${{ workflow.filename }}
+
+jobs:
+  fingerprint:
+    name: Empreinte native
+    type: fingerprint
+    environment: production
+    env:
+      EXPO_PUBLIC_API_URL: https://pulse.kit-hub.com
+
+  get_build:
+    name: APK compatible déjà compilé ?
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  update:
+    name: Mise à jour des téléphones
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    type: update
+    environment: production
+    env:
+      EXPO_PUBLIC_API_URL: https://pulse.kit-hub.com
+    params:
+      channel: production
+      platform: android
+
+  build:
+    name: Nouvel APK de production
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: production

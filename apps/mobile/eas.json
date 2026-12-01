@@ -24,6 +24,10 @@
       "channel": "production",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://pulse.kit-hub.com"
+      },
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
       }
     },
     "preview-demo": {
