@@ -100,7 +100,9 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   // Analyseur créé une seule fois : la fonction appelée passe par une référence, sinon la caméra se rebranche à chaque image.
   const onFacesRef = useRef(onFaces); onFacesRef.current = onFaces;
   const faceOptions = useMemo(() => ({ performanceMode: 'fast', runClassifications: false, runLandmarks: false, runContours: false, onFacesDetected: (f: never) => onFacesRef.current(f), onError: () => {} }), []);
-  const faceOutput = FD?.useFaceDetectorOutput(faceOptions as never);
+  // On ne passe pas par useFaceDetectorOutput : il recrée la sortie à chaque rendu (« ...options » est un nouvel objet),
+  // ce qui reconfigure la caméra en boucle et fait échouer les photos (« Camera is closed »).
+  const faceOutput = useMemo(() => FD ? FD.createFaceDetectorOutput({ ...faceOptions, outputResolution: 'preview' } as never) : undefined, [faceOptions]);
   const outputs = useMemo(() => [photoOutput, faceOutput].filter(Boolean), [photoOutput, faceOutput]);
   // Caméra figée : un rafraîchissement de l'écran (horloge, compteurs…) ne doit jamais la reconfigurer, sinon elle se ferme
   // et se rouvre et la photo échoue (« Camera is closed »). Elle ne change que si l'appareil ou les sorties changent.
