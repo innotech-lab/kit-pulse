@@ -60,7 +60,7 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   const VC = native?.VC, FD = native?.FD, NativeCamera = VC?.Camera as unknown as React.ComponentType<Record<string, unknown>>;
   const device = VC?.useCameraDevice('front');
   const permission = VC?.useCameraPermission();
-  const photoOptions = useMemo(() => ({ quality: 0.85 }), []);
+  const photoOptions = useMemo(() => ({ quality: 0.85, targetResolution: { width: 1280, height: 960 }, qualityPrioritization: 'speed' as const }), []);
   const photoOutput = VC?.usePhotoOutput(photoOptions);
   useEffect(() => { if (permission && !permission.hasPermission) void permission.requestPermission(); }, [permission?.hasPermission]);
   async function captureNative() {
@@ -105,7 +105,7 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   // Caméra figée : un rafraîchissement de l'écran (horloge, compteurs…) ne doit jamais la reconfigurer, sinon elle se ferme
   // et se rouvre et la photo échoue (« Camera is closed »). Elle ne change que si l'appareil ou les sorties changent.
   const deviceId = (device as { id?: string } | undefined)?.id;
-  const cameraEl = useMemo(() => NativeCamera && device && photoOutput && faceOutput ? <NativeCamera style={CAM_STYLE} device={device} isActive outputs={outputs} /> : null,
+  const cameraEl = useMemo(() => NativeCamera && device && photoOutput && faceOutput ? <NativeCamera style={CAM_STYLE} device="front" isActive outputs={outputs} /> : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [deviceId, outputs]);
 
