@@ -10,6 +10,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { FaceStatus, Role, User, WebDevice, WebDeviceDetail } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
+import { FaceEnroll } from './FaceEnroll';
 import { ask } from './feedback';
 import { Avatar, Button, Card, Chips, Empty, ErrorText, Input, ListItem, Loading, Notice, Pill, Row, Screen, Segmented, Sheet, useTheme } from './ui';
 
@@ -143,7 +144,7 @@ function Accounts() {
       <Button title="Fermer" secondary onPress={() => setTemporary('')} />
     </Sheet>
 
-    {faceUser && <FaceEnrollment person={faceUser} status={faces[faceUser.id] ?? null} onClose={() => setFaceUser(null)} onChanged={(s, m) => { setFaces((o) => ({ ...o, [faceUser.id]: s })); setMessage(m); }} />}
+    {faceUser && <FaceEnroll person={faceUser} status={faces[faceUser.id] ?? null} onClose={() => setFaceUser(null)} onChanged={(s, m) => { setFaces((o) => ({ ...o, [faceUser.id]: s })); setMessage(m); }} />}
   </>;
 }
 

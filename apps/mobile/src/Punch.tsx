@@ -10,6 +10,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { proveDevice } from './device';
+import { ArrivalCamera } from './ArrivalCamera';
 import { Avatar, Button, Card, Clock, ErrorText, IconButton, Label, ListItem, Loading, Notice, Pill, Stat, Title, useTheme } from './ui';
 import { duration, isoDay, shiftDate, time } from './time';
 
@@ -115,22 +116,7 @@ export function Punch({ user }: { user: User }) {
 
     <ErrorText text={error} /><Notice text={message} />
 
-    {capturing && <ListItem index={0}><Card style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Title>Photo d’arrivée</Title><View style={{ flex: 1 }} /><Pill text={`${Math.min(images.length + 1, 3)} / 3`} tone="accent" dot={false} /></View>
-      {images.length < 3 ? <>
-        <View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < images.length ? c.accent : i === images.length ? c.text2 : c.sunken }} />)}</View>
-        <Text style={{ color: c.text, fontSize: 16, fontWeight: '600', textAlign: 'center' }}>{instruction[images.length]}</Text>
-        <View style={{ borderRadius: 24, overflow: 'hidden', borderWidth: 3, borderColor: c.accent }}><CameraView ref={camera} facing="front" style={{ width: '100%', aspectRatio: 3 / 4 }} /></View>
-        <Button disabled={busy} icon="aperture" title={busy ? 'Préparation…' : 'Prendre la photo'} onPress={() => void capture()} />
-      </> : <>
-        <Image source={{ uri: images[0] }} style={{ height: 240, borderRadius: 20 }} resizeMode="cover" />
-        <View style={{ alignItems: 'center', gap: 6 }}>{result ? <Pill text={faceLabel[result.verdict]} tone={result.verdict === 'MATCH' ? 'ok' : result.verdict === 'UNAVAILABLE' ? 'neutral' : 'warn'} /> : <Pill text="Analyse en cours…" tone="accent" />}{result?.score !== null && result?.score !== undefined && <Text style={{ color: c.muted, fontSize: 12 }}>Ressemblance {Math.round(result.score * 100)} %</Text>}</View>
-        <Label muted style={{ textAlign: 'center' }}>Les RH vérifieront votre arrivée, même si la reconnaissance est indisponible.</Label>
-        <Button title="Envoyer mon arrivée" feedback="send" disabled={!result} onPress={() => send('IN', images[0]!, images.slice(1))} />
-        <Button title="Reprendre les photos" secondary disabled={busy} onPress={() => { setImages([]); setResult(null); }} />
-      </>}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setCapturing(false); setImages([]); setResult(null); }} style={{ alignSelf: 'center', padding: 10 }}><Text style={{ color: c.muted, fontWeight: '600' }}>Annuler</Text></Pressable>
-    </Card></ListItem>}
+    <ArrivalCamera visible={capturing} sendError={capturing ? error : ''} onClose={() => setCapturing(false)} onSend={(photo, frames) => send('IN', photo, frames)} />
 
     <ListItem index={2} style={{ flexDirection: 'row', gap: 10 }}>
       <Stat icon="log-in" label="Arrivée" value={firstIn ? time(firstIn.at) : '--:--'} />
