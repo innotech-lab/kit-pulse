@@ -77,10 +77,7 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
     if (!f) { setYaw(null); return fail('Placez votre visage dans l’ovale'); }
     if (faces.length > 1) return fail('Une seule personne devant la caméra');
     setYaw(f.yawAngle);
-    const cx = (f.bounds.x + f.bounds.width / 2) / size.w, cy = (f.bounds.y + f.bounds.height / 2) / size.h, share = f.bounds.width / size.w;
-    if (share < 0.28) return fail('Rapprochez-vous un peu');
-    if (share > 0.85) return fail('Reculez un peu');
-    if (cx < 0.25 || cx > 0.75 || cy < 0.2 || cy > 0.72) return fail('Centrez votre visage dans l’ovale');
+    // Pas de contrôle de cadrage : les coordonnées de la caméra ne sont pas celles de l'écran (taille et rotation varient).
     if (Math.abs(f.rollAngle) > ROLL_MAX) return fail('Gardez la tête droite, sans l’incliner');
     if (Math.abs(f.yawAngle) > PROFILE) return fail('Pas de profil : revenez un peu vers la caméra');
     const a = Math.abs(f.yawAngle), sign = Math.sign(f.yawAngle);
