@@ -21,6 +21,7 @@ import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel'
 import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { Avatar, Button, Card, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
+import { PermissionsGate } from '../src/Permissions';
 
 type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin' | 'equipe' | 'visage' | 'faces';
 const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Mon pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap d’activité', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', reviews_team: 'Justifications à traiter', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils', admin: 'Administration', equipe: 'Équipe', visage: 'Mon visage', faces: 'Visages à valider' };
@@ -143,4 +144,4 @@ function Home() {
     </Sheet>
   </View>;
 }
-export default function Index() { return <SafeAreaProvider><ThemeProvider><View style={{ flex: 1, backgroundColor: '#f3f3f7' }}><SessionProvider><Home /></SessionProvider><UpdateBanner /></View></ThemeProvider></SafeAreaProvider>; }
+export default function Index() { return <SafeAreaProvider><ThemeProvider><View style={{ flex: 1, backgroundColor: '#f3f3f7' }}><PermissionsGate><SessionProvider><Home /></SessionProvider></PermissionsGate><UpdateBanner /></View></ThemeProvider></SafeAreaProvider>; }
