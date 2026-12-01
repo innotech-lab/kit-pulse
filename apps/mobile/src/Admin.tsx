@@ -144,7 +144,7 @@ function Accounts() {
       <Button title="Fermer" secondary onPress={() => setTemporary('')} />
     </Sheet>
 
-    {faceUser && <FaceEnroll person={faceUser} status={faces[faceUser.id] ?? null} onClose={() => setFaceUser(null)} onChanged={(s, m) => { setFaces((o) => ({ ...o, [faceUser.id]: s })); setMessage(m); }} />}
+    {faceUser && <FaceEnroll person={faceUser} status={faces[faceUser.id] ?? null} onClose={() => setFaceUser(null)} onChanged={(s, m) => { if (s) setFaces((o) => ({ ...o, [faceUser.id]: s })); setMessage(m); }} />}
   </>;
 }
 
