@@ -699,3 +699,16 @@ textarea.letter-body:focus { outline: none; }
 .time-field { display: flex; align-items: center; gap: 6px; }
 .time-field select { flex: 1; min-width: 64px; }
 .time-field b { font-weight: 500; color: var(--text-2); }
+
+/* Guide animé du scan du visage (visage en points) */
+.face-guide { display: grid; justify-items: center; gap: 10px; padding: 8px 0; }
+.face-guide strong { font-size: 16px; min-height: 22px; text-align: center; }
+.face-guide strong.is-bad { color: var(--danger); }
+.face-guide-gauge { position: relative; height: 8px; border-radius: 4px; background: var(--sunken); }
+.face-guide-gauge .zone { position: absolute; left: 40%; width: 20%; top: 0; bottom: 0; border-radius: 4px; background: var(--ok-soft); }
+.face-guide-gauge .dot { position: absolute; top: -5px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+.face-guide-gauge .dot.is-bad { border-color: var(--danger); }
+.face-guide-labels { display: flex; justify-content: space-between; color: var(--text-3); }
+.face-letter { display: grid; gap: 10px; max-height: 42vh; overflow: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); }
+.face-letter h3 { margin: 0; font-size: 15px; }
+.face-letter p { margin: 0; color: var(--text-2); line-height: 1.5; }

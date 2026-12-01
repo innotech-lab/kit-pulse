@@ -84,7 +84,7 @@ function Home() {
   nav.current = (link: string) => navigate(link);
   function navigate(link: string) {
     const destination = link.replace(/^#/, '').split('/')[0] ?? '';
-    if (link.startsWith('#admin/faces') && pages.includes('faces')) { setPage('faces'); return; }
+    if (link.startsWith('#visages') && pages.includes('faces')) { setPage('faces'); return; }
     if (destination === 'admin') { if (user?.role === 'ADMIN') setPage('admin'); else setLogoutError('Cette page d’administration n’est pas encore disponible sur mobile.'); return; }
     if (pages.includes(destination as Page)) setPage(destination as Page);
     else if (destination === 'arrivees' && pages.includes('pointage')) setPage('pointage');

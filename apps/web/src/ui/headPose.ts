@@ -15,7 +15,13 @@ function loadFaceApi(): Promise<FaceApi> {
   return loading;
 }
 
-export interface HeadPose { ready: boolean; failed: boolean; found: boolean; yaw: number | null }
+export interface HeadPose { ready: boolean; failed: boolean; found: boolean; yaw: number | null; roll: number | null }
+
+/** Inclinaison de la tête : angle de la ligne des yeux, en degrés (0 = tête droite). */
+function rollOf(points: { x: number; y: number }[]): number {
+  const eyeL = points[36]!, eyeR = points[45]!;
+  return (Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x) * 180) / Math.PI;
+}
 
 /** Rotation horizontale : position du nez entre les yeux, de -1 a +1 (meme calcul que le serveur). */
 function yawOf(points: { x: number; y: number }[]): number {
@@ -26,7 +32,7 @@ function yawOf(points: { x: number; y: number }[]): number {
 
 /** Analyse la video environ 5 fois par seconde tant que `active` est vrai. */
 export function useHeadPose(video: RefObject<HTMLVideoElement | null>, active: boolean): HeadPose {
-  const [pose, setPose] = useState<HeadPose>({ ready: false, failed: false, found: false, yaw: null });
+  const [pose, setPose] = useState<HeadPose>({ ready: false, failed: false, found: false, yaw: null, roll: null });
   const busy = useRef(false);
   useEffect(() => {
     if (!active) return;
@@ -42,13 +48,13 @@ export function useHeadPose(video: RefObject<HTMLVideoElement | null>, active: b
           busy.current = true;
           try {
             const r = await faceapi.detectSingleFace(v, options).withFaceLandmarks(true);
-            if (!stop) setPose({ ready: true, failed: false, found: !!r, yaw: r ? yawOf(r.landmarks.positions) : null });
+            if (!stop) setPose({ ready: true, failed: false, found: !!r, yaw: r ? yawOf(r.landmarks.positions) : null, roll: r ? rollOf(r.landmarks.positions) : null });
           } catch { /* image pas encore prete : on reessaie */ } finally { busy.current = false; }
         }
         timer = window.setTimeout(tick, 200);
       };
       void tick();
-    }).catch(() => { if (!stop) setPose({ ready: false, failed: true, found: false, yaw: null }); });
+    }).catch(() => { if (!stop) setPose({ ready: false, failed: true, found: false, yaw: null, roll: null }); });
     return () => { stop = true; window.clearTimeout(timer); };
   }, [active, video]);
   return pose;

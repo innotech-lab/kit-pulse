@@ -38,7 +38,7 @@ export function faceSelfRoutes(ctx: Ctx, route: Route) {
       .run(user.id, Buffer.from(new Float32Array(result.descriptor).buffer), MODEL, result.samples, input.consentVersion, now, buffers.length, now).lastInsertRowid);
     buffers.forEach((b, n) => writeFileSync(file(rid, n), b));
     audit(ctx, user.id, 'FACE_SELF_ENROLL', 'user', user.id, { request: rid, consentVersion: input.consentVersion });
-    notifyRoles(ctx, ['ADMIN', 'HR'], { kind: 'FACE_TO_REVIEW', title: `${user.fullName} a enregistré son visage`, body: 'À valider avant qu’il serve au pointage', link: '#admin/faces' }, user.id);
+    notifyRoles(ctx, ['ADMIN', 'HR'], { kind: 'FACE_TO_REVIEW', title: `${user.fullName} a enregistré son visage`, body: 'À valider avant qu’il serve au pointage', link: '#visages' }, user.id);
     return myStatus(user.id);
   });
 

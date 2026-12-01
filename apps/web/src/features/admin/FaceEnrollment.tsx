@@ -1,12 +1,13 @@
 // V2-L4 : enregistrement du visage chez l'admin. Seule l'empreinte est gardee ; les photos ne sont jamais stockees.
 import { useEffect, useRef, useState } from 'react';
-import type { FaceStatus, User } from '@kit-pulse/contracts';
+import { FACE_CONSENT_ACCEPT, FACE_CONSENT_TEXT, FACE_CONSENT_TITLE, FACE_CONSENT_VERSION, type FaceStatus, type User } from '@kit-pulse/contracts';
+import { FaceGuide } from '../../ui/FaceGuide.tsx';
 import { api } from '../../core/api.ts';
 import { Button, Icon, Modal, Notice, Tag, useConfirm } from '../../ui/components.tsx';
 import { useHeadPose } from '../../ui/headPose.ts';
 
 /** Seuils de la prise automatique : de face |yaw| < 0,1 ; de cote |yaw| >= 0,22 ; tenus pendant N analyses (~200 ms chacune). */
-const FRONT = 0.1, SIDE = 0.22, HOLD_FRONT = 3, HOLD_SIDE = 2;
+const FRONT = 0.1, SIDE = 0.22, PROFILE = 0.75, ROLL_MAX = 11, HOLD_FRONT = 3, HOLD_SIDE = 2;
 
 const SHOTS = [
   { label: 'De face', hint: 'Regardez droit vers la caméra' },
@@ -15,7 +16,14 @@ const SHOTS = [
   { label: 'De face, sans lunettes', hint: 'Retirez vos lunettes si possible, regardez la caméra' },
 ];
 
-export function FaceEnrollment({ person, status, onClose, onChanged }: { person: User; status: FaceStatus | null; onClose: () => void; onChanged: (status: FaceStatus, message: string) => void }) {
+/** Lettre de consentement (même texte que l'app mobile et le serveur). */
+export function ConsentLetter() {
+  return <div className="face-letter"><h3>{FACE_CONSENT_TITLE}</h3>{FACE_CONSENT_TEXT.map((p) => <div key={p.heading}><strong>{p.heading}</strong><p>{p.body}</p></div>)}<small className="muted">Version {FACE_CONSENT_VERSION}</small></div>;
+}
+
+/** self : la personne enregistre son propre visage (lettre acceptée, validation par les RH). Sinon : l'admin, avec accord écrit. */
+export function FaceEnrollment({ person, status, onClose, onChanged, self = false }: { person: User; status: FaceStatus | null; onClose: () => void; onChanged: (status: FaceStatus | null, message: string) => void; self?: boolean }) {
+  const [guided, setGuided] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const [photos, setPhotos] = useState<(string | null)[]>([null, null, null, null]);
   const [consent, setConsent] = useState(false);
@@ -50,7 +58,8 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
   /** La photo en cours attend-elle cette position de tete ? Photo 3 = l'autre cote que la photo 2 (independant du miroir). */
   const wanted = (yaw: number) => current === 0 || current === 3 ? Math.abs(yaw) < FRONT
     : current === 1 ? Math.abs(yaw) >= SIDE : Math.abs(yaw) >= SIDE && firstSide.current !== null && Math.sign(yaw) !== firstSide.current;
-  const inPosition = pose.found && pose.yaw !== null && current >= 0 && wanted(pose.yaw);
+  const tilted = pose.roll !== null && Math.abs(pose.roll) > ROLL_MAX, profile = pose.yaw !== null && Math.abs(pose.yaw) > PROFILE;
+  const inPosition = pose.found && pose.yaw !== null && current >= 0 && !tilted && !profile && wanted(pose.yaw);
 
   function capture() {
     const v = video.current;
@@ -75,7 +84,10 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
   }, [pose]);
   async function save() {
     setBusy(true); setError('');
-    try { const result = await api<FaceStatus>('POST', `/users/${person.id}/face`, { body: { photos: photos.filter(Boolean), consent } }); onChanged(result, 'Visage enregistré'); onClose(); }
+    try {
+      if (self) { await api('POST', '/users/me/face', { body: { photos: photos.filter(Boolean), consentVersion: FACE_CONSENT_VERSION } }); onChanged(null, 'Visage envoyé aux RH : vous serez notifié de leur validation'); onClose(); return; }
+      const result = await api<FaceStatus>('POST', `/users/${person.id}/face`, { body: { photos: photos.filter(Boolean), consent } }); onChanged(result, 'Visage enregistré'); onClose();
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); } finally { setBusy(false); }
   }
   async function remove() {
@@ -87,24 +99,30 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
 
   return <>
     <Modal open size="lg" dismissible={false} onClose={() => { if (!busy) onClose(); }}
-      title={`Enregistrer le visage de ${person.fullName}`}
+      title={self ? 'Enregistrer mon visage' : `Enregistrer le visage de ${person.fullName}`}
       meta={status?.enrolled ? `Déjà enregistré${status.enrolledBy ? ` par ${status.enrolledBy}` : ''} · un nouvel enregistrement remplacera l’empreinte actuelle` : 'Quatre photos, en pleine lumière'}
       footer={<>
-        {status?.enrolled && <Button variant="ghost" icon="trash" disabled={busy} onClick={() => void remove()} className="push-left">Supprimer l’empreinte</Button>}
+        {!self && status?.enrolled && <Button variant="ghost" icon="trash" disabled={busy} onClick={() => void remove()} className="push-left">Supprimer l’empreinte</Button>}
         <Button variant="secondary" disabled={busy} onClick={onClose}>Annuler</Button>
-        <Button icon="check" disabled={busy || !consent || done !== 4} onClick={() => void save()}>{busy ? 'Analyse du visage…' : 'Enregistrer le visage'}</Button>
+        <Button icon="check" disabled={busy || !consent || done !== 4} onClick={() => void save()}>{busy ? 'Analyse du visage…' : self ? 'Envoyer aux RH' : 'Enregistrer le visage'}</Button>
       </>}>
       {error && <Notice tone="danger">{error}</Notice>}
 
+      {self && !consent && <ConsentLetter />}
       <label className={`enroll-consent${consent ? ' is-on' : ''}`}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={busy} />
-        <span>
+        {self ? <span><strong>{FACE_CONSENT_ACCEPT}</strong><small>Version {FACE_CONSENT_VERSION} de la lettre ci-dessus.</small></span> : <span>
           <strong>La personne a donné son accord écrit</strong>
           <small>Seule une empreinte du visage (128 nombres) est conservée, jamais les photos. Elle est supprimée quand le compte est désactivé.</small>
-        </span>
+        </span>}
       </label>
 
-      <div className={`enroll${consent ? '' : ' is-locked'}`}>
+      {consent && !guided ? <div className="grid" style={{ justifyItems: 'center', gap: 12 }}>
+        <h3 style={{ margin: 0 }}>Comment faire le scan</h3>
+        <p className="muted" style={{ margin: 0, textAlign: 'center' }}>Quatre photos, la tête bien droite, juste un peu tournée. Elles se prennent toutes seules quand la position est bonne.</p>
+        <FaceGuide size={220} />
+        <Button icon="camera" onClick={() => setGuided(true)}>J’ai compris, commencer</Button>
+      </div> : <div className={`enroll${consent ? '' : ' is-locked'}`}>
         <div className={`enroll-stage${flash ? ' is-flash' : ''}`}>
           <video ref={video} muted playsInline autoPlay aria-label="Aperçu de la webcam" />
           <svg className="enroll-guide" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -112,7 +130,7 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
             <rect width="400" height="300" fill="rgb(22 22 26 / 0.45)" mask="url(#face-hole)" />
             <ellipse cx="200" cy="146" rx="82" ry="106" fill="none" stroke="white" strokeOpacity="0.85" strokeWidth="2" strokeDasharray="6 6" />
           </svg>
-          {shot && camera === 'ready' && <div className={`enroll-cue${inPosition ? ' is-good' : ''}`}><span className="mono">{current + 1}/4</span>{auto && !pose.ready && !pose.failed ? 'Préparation de la détection…' : auto && pose.ready && !pose.found ? 'Placez votre visage dans le cadre' : shot.hint}</div>}
+          {shot && camera === 'ready' && <div className={`enroll-cue${inPosition ? ' is-good' : ''}`}><span className="mono">{current + 1}/4</span>{auto && !pose.ready && !pose.failed ? 'Préparation de la détection…' : auto && pose.ready && !pose.found ? 'Placez votre visage dans le cadre' : auto && tilted ? 'Gardez la tête droite, sans l’incliner' : auto && profile ? 'Pas de profil : revenez un peu vers la caméra' : shot.hint}</div>}
           {auto && pose.ready && pose.yaw !== null && current >= 0 && <div className="enroll-gauge" aria-hidden="true">
             <span className={`enroll-gauge-zone ${current === 0 || current === 3 ? 'is-front' : 'is-side'}`} />
             <span className={`enroll-gauge-dot${inPosition ? ' is-good' : ''}`} style={{ left: `${50 - pose.yaw * 50}%` }} />
@@ -138,7 +156,7 @@ export function FaceEnrollment({ person, status, onClose, onChanged }: { person:
           </li>)}
         </ol>
         </div>
-      </div>
+      </div>}
     </Modal>
     {dialog}
   </>;

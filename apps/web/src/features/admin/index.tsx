@@ -134,7 +134,7 @@ function AdminPage() {
     </Card>}
     {tab === 'devices' && <WebDevices />}
     </>}
-    {faceUser && <FaceEnrollment key={faceUser.id} person={faceUser} status={faceStatuses[faceUser.id] ?? null} onClose={() => setFaceUser(null)} onChanged={(status, message) => { setFaceStatuses((old) => ({ ...old, [faceUser.id]: status })); setNotice(message); }} />}
+    {faceUser && <FaceEnrollment key={faceUser.id} person={faceUser} status={faceStatuses[faceUser.id] ?? null} onClose={() => setFaceUser(null)} onChanged={(status, message) => { if (status) setFaceStatuses((old) => ({ ...old, [faceUser.id]: status })); setNotice(message); }} />}
     {dialog}
   </Page>;
 }

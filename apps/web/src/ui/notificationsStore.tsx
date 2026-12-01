@@ -1,7 +1,7 @@
 // Notifications partagees par la coquille : la cloche, la carte qui apparait a l'arrivee d'une nouveaute,
 // les compteurs du menu et le nombre dans l'onglet du navigateur.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ArrivalReview, Justification, Leave, Notification, NotificationList, User, WebDevice } from '@kit-pulse/contracts';
+import type { ArrivalReview, FaceRequest, Justification, Leave, Notification, NotificationList, User, WebDevice } from '@kit-pulse/contracts';
 import { api } from '../core/api.ts';
 import { useAutoRefresh } from './components.tsx';
 
@@ -43,16 +43,18 @@ export function NotificationsProvider({ user, children }: { user: User; children
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
     if (manager) {
-      const [arrivals, leaves, justifs, devices] = await Promise.all([
+      const [arrivals, leaves, justifs, devices, faces] = await Promise.all([
         api<ArrivalReview[]>('GET', '/presence/reviews').catch(() => null),
         api<Leave[]>('GET', '/leaves').catch(() => null),
         api<Justification[]>('GET', '/justifications').catch(() => null),
         user.role === 'ADMIN' ? api<WebDevice[]>('GET', '/devices/web').catch(() => null) : Promise.resolve(null),
+        api<FaceRequest[]>('GET', '/users/face/requests').catch(() => null),
       ]);
       const devicesPending = devices?.filter((d) => d.status === 'PENDING').length ?? 0;
       setPending({
         arrivees: arrivals?.filter((a) => a.reviewStatus === 'PENDING' && a.userId !== user.id).length ?? 0,
         conges: leaves?.filter((l) => l.status === 'PENDING' && l.userId !== user.id).length ?? 0,
+        visages: faces?.filter((f) => f.userId !== user.id).length ?? 0,
         reviews: justifs?.filter((j) => j.status === 'PENDING' && j.userId !== user.id).length ?? 0,
         ...(user.role === 'ADMIN' ? { 'admin/devices': devicesPending } : {}),
       });
