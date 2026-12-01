@@ -30,7 +30,7 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
   } catch { return { geo: null, geoError: 'UNAVAILABLE' }; }
 }
 
-export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => void; onJustify?: () => void }) {
+export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => void; onJustify?: (kind: 'LATE', date: string) => void }) {
   const c = useTheme(), insets = useSafeAreaInsets();
   const [today, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
   const [clock, setClock] = useState(() => new Date()), [refreshing, setRefreshing] = useState(false);
@@ -124,7 +124,7 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
       <View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '700' }}>{face.request?.status === 'REJECTED' ? 'Refaites l’enregistrement de votre visage' : 'Enregistrez votre visage'}</Text><Text style={{ color: c.muted, fontSize: 12 }}>Vos arrivées seront reconnues automatiquement</Text></View>
       <Icon name="chevron-right" size={20} color={c.muted} />
     </Pressable></ListItem>}
-    {late && <ListItem index={1}><Pressable accessibilityRole={late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify ? 'button' : undefined} disabled={!(late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify)} onPress={onJustify} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: late.kind === 'arrived' && late.justified ? c.okSoft : c.warnSoft, borderRadius: 20, padding: 14 }}>
+    {late && <ListItem index={1}><Pressable accessibilityRole={late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify ? 'button' : undefined} disabled={!(late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify)} onPress={() => onJustify?.('LATE', today?.workDate ?? isoDay(clock))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: late.kind === 'arrived' && late.justified ? c.okSoft : c.warnSoft, borderRadius: 20, padding: 14 }}>
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="clock" size={19} color={late.kind === 'arrived' && late.justified ? c.ok : c.warn} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: late.kind === 'arrived' && late.justified ? c.ok : c.warn, fontWeight: '800', fontSize: 15 }}>{late.kind === 'running' ? `Vous êtes en retard de ${lateLabel(late.minutes)}` : `Arrivé avec ${lateLabel(late.minutes)} de retard`}</Text>

@@ -38,6 +38,7 @@ function Home() {
   const [peek, setPeek] = useState<Notification | null>(null), [myStatus, setMyStatus] = useState<AvailabilityStatus | null>(null);
   const seen = useRef<number | null>(null);
   const insets = useSafeAreaInsets();
+  const [justifyPrefill, setJustifyPrefill] = useState<{ kind: 'LATE' | 'ABSENCE'; date: string; key: number } | null>(null);
   const c = useTheme(), [page, setPage] = useState<Page | null>(null), [unread, setUnread] = useState(0), [logoutError, setLogoutError] = useState('');
   const [profile, setProfile] = useState(false), [bell, setBell] = useState(false);
   // Même logique que le web : vérification toutes les 20 s, carte « nouveauté » pour toute notification arrivée depuis la dernière fois.
@@ -100,7 +101,7 @@ function Home() {
     case 'activity': content = <Activity />; break;
     case 'notifications': content = <Notifications onNavigate={navigate} onUnread={setUnread} />; break;
     case 'arrivees': content = <Arrivals user={user} />; break;
-    case 'reviews': content = <Justifications user={user} />; break;
+    case 'reviews': content = <Justifications user={user} prefill={justifyPrefill} />; break;
     case 'reviews_team': content = <Justifications user={user} initialTeam />; break;
     case 'attendance': content = <Presence />; break;
     case 'presences': content = <Presence team />; break;
@@ -109,7 +110,7 @@ function Home() {
     case 'equipe': content = <Team user={user} onStatus={setMyStatus} />; break;
     case 'visage': content = <MyFace user={user} />; break;
     case 'faces': content = <FaceReviews user={user} />; break;
-    case 'pointage': content = <Punch user={user} onFace={() => setPage('visage')} onJustify={() => setPage('reviews')} />; break;
+    case 'pointage': content = <Punch user={user} onFace={() => setPage('visage')} onJustify={(kind, date) => { setJustifyPrefill({ kind, date, key: Date.now() }); setPage('reviews'); }} />; break;
     default: content = null;
   }
   const count = (p: Page) => p === 'arrivees' ? pendingArrivals : p === 'reviews_team' ? pendingReviews : p === 'conges' ? pendingLeaves : p === 'faces' ? pendingFaces : 0;

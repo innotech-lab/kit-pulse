@@ -79,7 +79,8 @@ export function Arrivals({ user }: { user: User }) {
   </Screen>;
 }
 
-export function Justifications({ user, initialTeam = false }: { user: User; initialTeam?: boolean }) {
+/** prefill : ouvre directement une nouvelle justification (type et date déjà remplis, il ne reste que le motif). */
+export function Justifications({ user, initialTeam = false, prefill }: { user: User; initialTeam?: boolean; prefill?: { kind: 'LATE' | 'ABSENCE'; date: string; key: number } | null }) {
   const c = useTheme();
   const manager = user.role === 'ADMIN' || user.role === 'HR';
   const [team, setTeam] = useState(initialTeam && manager), [items, setItems] = useState<Justification[] | null>(null), [error, setError] = useState(''), [message, setMessage] = useState('');
@@ -90,6 +91,7 @@ export function Justifications({ user, initialTeam = false }: { user: User; init
   async function decideFromSheet(j: Justification, status: 'ACCEPTED' | 'REJECTED') { const after = await review(j, status); if (!after) return; setOpen(null); setPlayed({ id: j.id, ok: status === 'ACCEPTED' }); setTimeout(() => { setPlayed(null); after(); }, FEEDBACK_MS); }
   const [date, setDate] = useState(isoDay(new Date())), [kind, setKind] = useState<'LATE' | 'ABSENCE'>('LATE'), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [filter, setFilter] = useState<'PENDING' | 'DONE'>('PENDING');
+  useEffect(() => { if (prefill) { setTeam(false); setKind(prefill.kind); setDate(prefill.date); setReason(''); setError(''); setAsking(true); } }, [prefill?.key]);
   async function load() { try { setItems(await api<Justification[]>('GET', team ? '/justifications' : '/justifications/me')); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); } }
   useEffect(() => { setItems(null); void load(); }, [team]);
   useEffect(() => { if (manager) api<{ id: number; fullName: string }[]>('GET', '/users/directory').then((d) => setNames(new Map(d.map((x) => [x.id, x.fullName])))).catch(() => {}); }, [manager]);
@@ -144,7 +146,7 @@ export function Justifications({ user, initialTeam = false }: { user: User; init
     <Sheet visible={asking} title="Nouvelle justification" onClose={() => setAsking(false)}>
       <Segmented items={[{ id: 'LATE', label: 'Retard' }, { id: 'ABSENCE', label: 'Absence' }]} value={kind} onChange={setKind} />
       <Input label="Date (AAAA-MM-JJ)" icon="calendar" value={date} onChangeText={setDate} maxLength={10} keyboardType="numbers-and-punctuation" />
-      <Input label="Motif" multiline value={reason} onChangeText={setReason} maxLength={1000} placeholder="Expliquez la raison à la RH" />
+      <Input label="Motif" multiline autoFocus={!!prefill} value={reason} onChangeText={setReason} maxLength={1000} placeholder="Expliquez la raison à la RH" />
       <ErrorText text={error} />
       <Button title="Envoyer aux RH" feedback="send" disabled={!reason.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date)} onPress={submit} />
     </Sheet>

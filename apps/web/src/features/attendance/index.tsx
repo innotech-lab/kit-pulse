@@ -23,6 +23,19 @@ function AttendancePage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [showForm, setShowForm] = useState(false);
+  // Lien « Justifier ce retard » de la page Pointage : #attendance/justify/LATE/2026-12-01
+  // → formulaire ouvert, type et date remplis, curseur dans le motif.
+  useEffect(() => {
+    const open = () => {
+      const [, action, k, d] = location.hash.slice(1).split('/');
+      if (action !== 'justify' || (k !== 'LATE' && k !== 'ABSENCE') || !/^\d{4}-\d{2}-\d{2}$/.test(d ?? '')) return;
+      setKind(k); setWorkDate(d!); setReason(''); setError(''); setShowForm(true);
+      history.replaceState(null, '', '#attendance');
+      window.setTimeout(() => document.getElementById('justify-reason')?.focus(), 80);
+      window.setTimeout(() => document.getElementById('my-justifications')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    };
+    open(); addEventListener('hashchange', open); return () => removeEventListener('hashchange', open);
+  }, []);
   const from = `${new Date().getFullYear()}-01-01`;
   const to = `${new Date().getFullYear()}-12-31`;
   const mockDays: AttendanceDay[] = [
@@ -103,6 +116,7 @@ function AttendancePage() {
             {error && <Notice tone="danger">{error}</Notice>}
           </form>
         </Modal>
+        <div id="my-justifications" />
         <Card title="Mes justifications" meta={`${justifications.length}`}>
           {loading ? <Loading /> : justifications.length === 0 ? <Empty title="Aucune justification déposée" /> :
             <ul className="feature-list">{justifications.map((j) => <li key={j.id}>
