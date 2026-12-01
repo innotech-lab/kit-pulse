@@ -1,0 +1,6 @@
+
+# Clés de signature téléchargées depuis Expo (secrets, jamais dans le dépôt)
+credentials.json
+credentials/
+*.jks
+*.keystore
