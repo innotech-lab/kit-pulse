@@ -22,6 +22,7 @@ import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { Avatar, Button, Card, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
 import { PermissionsGate } from '../src/Permissions';
+import { AppVersion } from '../src/UpdateBanner';
 
 type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin' | 'equipe' | 'visage' | 'faces';
 const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Mon pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap d’activité', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', reviews_team: 'Justifications à traiter', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils', admin: 'Administration', equipe: 'Équipe', visage: 'Mon visage', faces: 'Visages à valider' };
@@ -142,6 +143,7 @@ function Home() {
       </Card>
       {others.length > 0 && <Card style={{ paddingVertical: 4, gap: 0 }}>{others.map((p, i) => <Row key={p} icon={icons[p] ?? 'circle'} title={labels[p]} count={count(p)} onPress={() => go(p)} last={i === others.length - 1} />)}</Card>}
       <Button title="Se déconnecter" icon="log-out" secondary onPress={() => void logout().then(() => { setProfile(false); setPage(null); }).catch((e: Error) => setLogoutError(e.message))} />
+      <AppVersion />
     </Sheet>
   </View>;
 }

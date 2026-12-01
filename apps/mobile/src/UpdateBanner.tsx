@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import * as Updates from 'expo-updates';
+import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Spinner } from './feedback';
@@ -48,4 +49,12 @@ export function UpdateBanner() {
       {state !== 'downloading' && <Pressable accessibilityRole="button" accessibilityLabel="Plus tard" hitSlop={10} onPress={() => setState('none')} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sunken }}><Icon name="x" size={15} color={c.text2} /></Pressable>}
     </Touch>
   </Animated.View>;
+}
+
+/** Version de l'app et date de la dernière mise à jour appliquée (bas de « Mon compte »). */
+export function AppVersion() {
+  const c = useTheme();
+  const version = Constants.expoConfig?.version ?? '';
+  const when = !Updates.isEmbeddedLaunch && Updates.createdAt ? Updates.createdAt.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) : null;
+  return <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', marginTop: 6 }}>Version {version}{when ? ` · mise à jour du ${when}` : __DEV__ ? ' · développement' : ' · version installée'}</Text>;
 }
