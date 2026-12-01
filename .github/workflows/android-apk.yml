@@ -1,0 +1,80 @@
+# APK de production compilé sur GitHub (sans file d'attente), identique à celui d'EAS :
+# même configuration (icône, démarrage, API de production), même empreinte native, canal « production »
+# pour recevoir les mises à jour, et signé avec la MÊME clé qu'Expo (secrets ci-dessous), pour qu'un APK
+# d'Expo puisse ensuite le remplacer sans désinstaller.
+#
+# Secrets GitHub à créer une fois (Settings → Secrets and variables → Actions), depuis le keystore téléchargé
+# avec `eas credentials -p android` → Download credentials :
+#   ANDROID_KEYSTORE_BASE64   le fichier .jks encodé en base64
+#   ANDROID_KEYSTORE_PASSWORD mot de passe du keystore
+#   ANDROID_KEY_ALIAS         alias de la clé
+#   ANDROID_KEY_PASSWORD      mot de passe de la clé
+name: APK Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: https://pulse.kit-hub.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - run: npm ci
+
+      - name: Projet natif Android
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Canal des mises à jour (comme EAS Build, sans changer l'empreinte)
+        working-directory: apps/mobile/android
+        run: |
+          node -e "
+          const fs=require('fs');const p='app/src/main/AndroidManifest.xml';let s=fs.readFileSync(p,'utf8');
+          const tag='<meta-data android:name=\"expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY\" android:value=\"{&quot;expo-channel-name&quot;:&quot;production&quot;}\"/>';
+          s=s.replace(/<meta-data android:name=\"expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY\"[^>]*\/>\s*/,'');
+          s=s.replace('<application ','<application ').replace(/(<application[^>]*>)/,'\$1'+tag);
+          fs.writeFileSync(p,s);"
+          grep -c "expo-channel-name" app/src/main/AndroidManifest.xml
+
+      - name: Signature avec la clé d'Expo
+        working-directory: apps/mobile/android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KS" || { echo "Secret ANDROID_KEYSTORE_BASE64 manquant (voir l'en-tête du workflow)"; exit 1; }
+          echo "$KS" | base64 -d > app/release.jks
+          node -e "
+          const fs=require('fs');const p='app/build.gradle';let s=fs.readFileSync(p,'utf8');
+          s=s.replace(/signingConfigs \{/, 'signingConfigs {\n        release {\n            storeFile file(\"release.jks\")\n            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")\n            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")\n        }');
+          s=s.replace(/(release \{[^}]*?)signingConfig signingConfigs\.debug/, '\$1signingConfig signingConfigs.release');
+          fs.writeFileSync(p,s);"
+          grep -n "signingConfig signingConfigs.release" app/build.gradle
+
+      - name: Compilation de l'APK
+        working-directory: apps/mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NODE_ENV: production
+        run: ./gradlew assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-pulse-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
