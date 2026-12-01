@@ -718,3 +718,23 @@ textarea.letter-body:focus { outline: none; }
 .enroll-steps span { padding: 4px 12px; border-radius: 999px; background: var(--sunken); color: var(--text-3); font-size: 13px; font-weight: 600; }
 .enroll-steps span.is-current { background: var(--accent); color: var(--on-accent); }
 .enroll-steps span.is-done { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Carte de retard (page Pointage) */
+.late-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-card); background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
+.late-card.is-ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 22%, transparent); }
+.late-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--warn); }
+.late-card.is-ok .late-icon { color: var(--ok); }
+.late-card.is-live .late-icon { animation: late-pulse 2s ease-in-out infinite; }
+@keyframes late-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 35%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+@media (prefers-reduced-motion: reduce) { .late-card.is-live .late-icon { animation: none; } }
+.late-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.late-text small { font-size: 12px; font-weight: 700; color: var(--warn); }
+.late-card.is-ok .late-text small { color: var(--ok); }
+.late-text strong { font-size: 16px; font-weight: 600; color: var(--text); }
+.late-text strong b { font-weight: 800; color: var(--warn); font-variant-numeric: tabular-nums; }
+.late-card.is-ok .late-text strong b { color: var(--ok); }
+.late-text span { font-size: 13px; color: var(--text-2); }
+.late-action { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 8px 12px 8px 14px; border-radius: 999px; background: var(--warn); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+.late-action:hover { filter: brightness(1.08); }
+.late-action:focus-visible { outline: 3px solid color-mix(in srgb, var(--warn) 40%, transparent); outline-offset: 2px; }
+@media (max-width: 520px) { .late-card { flex-wrap: wrap; } .late-action { margin-left: 58px; } }

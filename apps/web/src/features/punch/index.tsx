@@ -245,10 +245,19 @@ function PunchPage() {
           {STEPS.map((s, i) => <li key={s.key} className={i < stepIndex || (done && i <= stepIndex) ? 'is-done' : i === stepIndex ? 'is-current' : ''}>{s.label}</li>)}
         </ol>}
         {done && <Notice tone="ok">{done.type === 'IN' ? 'Arrivée' : 'Départ'} enregistré à {hhmm(done.at)}{done.type === 'IN' ? ' · en attente de validation par les RH' : ''}</Notice>}
-        {lateInfo && <Notice tone={lateInfo.kind === 'arrived' && lateInfo.justified ? 'ok' : 'warn'}>
-          <strong>{lateInfo.kind === 'running' ? `Vous êtes en retard de ${lateLabel(lateInfo.minutes)}` : `Arrivé avec ${lateLabel(lateInfo.minutes)} de retard`}</strong>
-          {' · '}{lateInfo.kind === 'running' ? `La journée commençait à ${lateInfo.start}. Pointez votre arrivée dès que vous êtes là.` : lateInfo.justified ? 'Retard justifié.' : lateInfo.justificationPending ? 'Justification envoyée, en attente des RH.' : <>Début à {lateInfo.start}. <a href="#attendance">Justifier ce retard</a></>}
-        </Notice>}
+        {lateInfo && (() => {
+          const ok = lateInfo.kind === 'arrived' && lateInfo.justified, pending = lateInfo.kind === 'arrived' && lateInfo.justificationPending;
+          const canJustify = lateInfo.kind === 'arrived' && !lateInfo.justified && !lateInfo.justificationPending;
+          return <div className={`late-card${ok ? ' is-ok' : ''}${lateInfo.kind === 'running' ? ' is-live' : ''}`} role="status">
+            <span className="late-icon" aria-hidden="true"><Icon name="clock" /></span>
+            <div className="late-text">
+              <small>{lateInfo.kind === 'running' ? 'Retard en cours' : ok ? 'Retard justifié' : pending ? 'Justification en attente' : 'Retard à justifier'}</small>
+              <strong>{lateInfo.kind === 'running' ? <>Vous êtes en retard de <b>{lateLabel(lateInfo.minutes)}</b></> : <>Arrivé avec <b>{lateLabel(lateInfo.minutes)}</b> de retard</>}</strong>
+              <span>{lateInfo.kind === 'running' ? `La journée commençait à ${lateInfo.start}. Pointez votre arrivée dès que vous êtes là.` : ok ? `Début à ${lateInfo.start} · les RH ont accepté votre justification.` : pending ? `Début à ${lateInfo.start} · les RH vont examiner votre justification.` : `La journée commençait à ${lateInfo.start}.`}</span>
+            </div>
+            {canJustify && <a className="late-action" href="#attendance">Justifier<Icon name="chevronRight" /></a>}
+          </div>;
+        })()}
         {error && <Notice tone="danger">{error}</Notice>}
       </section>
 
