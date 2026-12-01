@@ -7,6 +7,7 @@ import * as Notifications from 'expo-notifications';
 import { api } from './api';
 
 let current: string | null = null;
+const handled = new Set<string>(); // notifications déjà ouvertes (pas deux fois la même)
 
 // App ouverte : pas de bannière système, la carte de l'app prend le relais (pas de doublon).
 Notifications.setNotificationHandler({
@@ -38,6 +39,12 @@ export async function unregisterPush(): Promise<void> {
 
 /** Toucher une bannière ouvre la page concernée. */
 export function onPushOpened(open: (link: string) => void): () => void {
-  const sub = Notifications.addNotificationResponseReceivedListener((r) => { const link = (r.notification.request.content.data as { link?: string | null } | undefined)?.link; if (link) open(link); });
+  const linkOf = (r: Notifications.NotificationResponse) => (r.notification.request.content.data as { link?: string | null } | undefined)?.link;
+  // App fermée : le toucher a eu lieu avant que l'app écoute, on le récupère une fois au démarrage.
+  Notifications.getLastNotificationResponseAsync().then((r) => {
+    if (!r || handled.has(r.notification.request.identifier)) return;
+    handled.add(r.notification.request.identifier); const link = linkOf(r); if (link) open(link);
+  }).catch(() => {});
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => { handled.add(r.notification.request.identifier); const link = linkOf(r); if (link) open(link); });
   return () => sub.remove();
 }
