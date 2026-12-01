@@ -82,7 +82,7 @@ export type FaceStatus = z.infer<typeof FaceStatus>;
 // ---------- Notifications (lot 6, X) ----------
 export const NotificationKind = z.enum(['MISSING_OUT', 'LEAVE_REQUESTED', 'LEAVE_DECIDED', 'LEAVE_CANCELLED', 
   'TASK_ASSIGNED', 'TASK_UPDATED', 'JUSTIFICATION_SUBMITTED', 'JUSTIFICATION_DECIDED', 'ARRIVAL_TO_REVIEW', 'ARRIVAL_REJECTED',
-  'DEVICE_USED_BY_OTHER', 'PASSWORD_RESET', 'AGENDA_EVENT_ADDED', 'DEVICE_TO_APPROVE',
+  'DEVICE_USED_BY_OTHER', 'PASSWORD_RESET', 'AGENDA_EVENT_ADDED', 'DEVICE_TO_APPROVE', 'FACE_INVITE', 'FACE_TO_REVIEW', 'FACE_DECIDED',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 export const Notification = z.object({

@@ -8,9 +8,12 @@ import { createModule, parse } from '../../core/module.ts';
 import { notify } from '../../core/notify.ts';
 import { buildTemplate, MODEL, toBlob } from '../../face/engine.ts';
 import { closeAllSessions, toUser } from '../../core/session.ts';
+import { faceSelfRoutes } from './faceSelf.ts';
 
 export default function usersModule(ctx: Ctx) {
   const { router, route } = createModule(ctx, 'users');
+  // Visage enregistré par la personne elle-même (avant les routes /:id).
+  faceSelfRoutes(ctx, route as never);
   const byId = (id: number) => {
     const row = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as Record<string, unknown> | undefined;
     if (!row) throw notFound('Compte introuvable.');

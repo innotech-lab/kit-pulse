@@ -11,6 +11,7 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, IconName> = {
   MISSING_OUT: 'clock', ARRIVAL_TO_REVIEW: 'camera', ARRIVAL_REJECTED: 'camera', DEVICE_USED_BY_OTHER: 'monitor', PASSWORD_RESET: 'user',
   AGENDA_EVENT_ADDED: 'calendar', DEVICE_TO_APPROVE: 'monitor',
   LEAVE_REQUESTED: 'leave', LEAVE_DECIDED: 'leave', LEAVE_CANCELLED: 'leave',
+  FACE_INVITE: 'camera', FACE_TO_REVIEW: 'camera', FACE_DECIDED: 'camera',
 };
 
 export function NotificationPeek({ onOpenAll }: { onOpenAll: () => void }) {
