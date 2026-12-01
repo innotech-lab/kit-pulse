@@ -7,10 +7,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
-import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User } from '@kit-pulse/contracts';
+import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type MyFaceStatus, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { proveDevice } from './device';
 import { ArrivalCamera } from './ArrivalCamera';
+import { Icon } from './icons';
 import { Avatar, Button, Card, Clock, ErrorText, IconButton, Label, ListItem, Loading, Notice, Pill, Stat, Title, useTheme } from './ui';
 import { duration, isoDay, shiftDate, time } from './time';
 
@@ -29,7 +30,7 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
   } catch { return { geo: null, geoError: 'UNAVAILABLE' }; }
 }
 
-export function Punch({ user }: { user: User }) {
+export function Punch({ user, onFace }: { user: User; onFace?: () => void }) {
   const c = useTheme(), insets = useSafeAreaInsets();
   const [today, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
   const [clock, setClock] = useState(() => new Date()), [refreshing, setRefreshing] = useState(false);
@@ -38,6 +39,8 @@ export function Punch({ user }: { user: User }) {
   const [capturing, setCapturing] = useState(false), [images, setImages] = useState<string[]>([]), [result, setResult] = useState<FaceCheckResult | null>(null);
   const camera = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
+  const [face, setFace] = useState<MyFaceStatus | null>(null);
+  useEffect(() => { api<MyFaceStatus>('GET', '/users/me/face').then(setFace).catch(() => {}); }, []);
   async function refresh() {
     try {
       const now = new Date(), wd = now.getDay() || 7, from = isoDay(shiftDate(now, 1 - wd)), to = isoDay(shiftDate(now, 5 - wd));
@@ -114,6 +117,11 @@ export function Punch({ user }: { user: User }) {
       {!hasArrival && today && <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, textAlign: 'center', marginTop: -6 }}>Une photo est prise pour confirmer votre arrivée</Text>}
     </Card></ListItem>
 
+    {face && !face.enrolled && face.request?.status !== 'PENDING' && onFace && <ListItem index={1}><Pressable accessibilityRole="button" onPress={onFace} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface, borderRadius: 20, padding: 14, borderWidth: 1.5, borderColor: c.accentSoft }}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={19} color={c.accent} /></View>
+      <View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '700' }}>{face.request?.status === 'REJECTED' ? 'Refaites l’enregistrement de votre visage' : 'Enregistrez votre visage'}</Text><Text style={{ color: c.muted, fontSize: 12 }}>Vos arrivées seront reconnues automatiquement</Text></View>
+      <Icon name="chevron-right" size={20} color={c.muted} />
+    </Pressable></ListItem>}
     <ErrorText text={error} /><Notice text={message} />
 
     <ArrivalCamera visible={capturing} sendError={capturing ? error : ''} onClose={() => setCapturing(false)} onSend={(photo, frames) => send('IN', photo, frames)} />

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, Vibration, View } from 'react-native';
 import { Icon as Feather, type IconName } from '../src/icons';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ArrivalReview, Availability, AvailabilityStatus, Justification, Leave, Notification, NotificationList, User } from '@kit-pulse/contracts';
+import type { ArrivalReview, Availability, FaceRequest, AvailabilityStatus, Justification, Leave, Notification, NotificationList, User } from '@kit-pulse/contracts';
 import { api } from '../src/api';
 import { ChangePassword, SessionLoading, SessionProvider, SignIn, useSession } from '../src/Auth';
 import { Activity, Notifications } from '../src/Lists';
@@ -15,24 +15,25 @@ import { Punch } from '../src/Punch';
 import { TabBar } from '../src/TabBar';
 import { UpdateBanner } from '../src/UpdateBanner';
 import { Admin } from '../src/Admin';
+import { FaceReviews, MyFace } from '../src/MyFace';
 import { STATUS_COLOR, STATUS_LABEL, Team } from '../src/Team';
 import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel';
 import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { Avatar, Button, Card, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
 
-type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin' | 'equipe';
-const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Mon pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap d’activité', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', reviews_team: 'Justifications à traiter', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils', admin: 'Administration', equipe: 'Équipe' };
-const icons: Partial<Record<Page, IconName>> = { pointage: 'clock', tasks: 'check-square', agenda: 'calendar', conges: 'sun', activity: 'bar-chart-2', attendance: 'clock', reviews: 'file-text', reviews_team: 'file-text', notifications: 'bell', dashboard: 'grid', arrivees: 'user-check', presences: 'users', devices: 'monitor', admin: 'settings', equipe: 'users' };
+type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin' | 'equipe' | 'visage' | 'faces';
+const labels: Record<Page, string> = { plus: 'Plus', pointage: 'Mon pointage', dashboard: 'Tableau de bord', tasks: 'Tâches', agenda: 'Agenda', conges: 'Congés', activity: 'Récap d’activité', notifications: 'Notifications', arrivees: 'Arrivées', reviews: 'Justifications', reviews_team: 'Justifications à traiter', attendance: 'Présences', presences: 'Présences équipe', devices: 'Appareils', admin: 'Administration', equipe: 'Équipe', visage: 'Mon visage', faces: 'Visages à valider' };
+const icons: Partial<Record<Page, IconName>> = { pointage: 'clock', tasks: 'check-square', agenda: 'calendar', conges: 'sun', activity: 'bar-chart-2', attendance: 'clock', reviews: 'file-text', reviews_team: 'file-text', notifications: 'bell', dashboard: 'grid', arrivees: 'user-check', presences: 'users', devices: 'monitor', admin: 'settings', equipe: 'users', visage: 'camera', faces: 'camera' };
 const roles: Record<User['role'], string> = { ADMIN: 'Administrateur', HR: 'Ressources humaines', COORDINATOR: 'Coordination', MEMBER: 'Membre' };
 function pagesFor(user: User): Page[] {
   const mine: Page[] = user.role === 'ADMIN' ? [] : ['pointage', 'tasks', 'attendance'];
-  const manager: Page[] = user.role === 'ADMIN' || user.role === 'HR' ? ['arrivees', 'reviews', 'reviews_team', 'presences'] : [];
-  return [...(user.role === 'ADMIN' ? ['dashboard' as Page] : mine), ...(user.role !== 'MEMBER' && user.role !== 'ADMIN' ? ['dashboard' as Page] : []), 'agenda', 'conges', 'equipe', 'activity', 'notifications', ...(user.role === 'MEMBER' || user.role === 'COORDINATOR' ? ['reviews' as Page] : []), ...manager, ...(user.role === 'ADMIN' ? ['admin' as Page] : [])];
+  const manager: Page[] = user.role === 'ADMIN' || user.role === 'HR' ? ['arrivees', 'reviews', 'reviews_team', 'presences', 'faces'] : [];
+  return [...(user.role === 'ADMIN' ? ['dashboard' as Page] : mine), ...(user.role !== 'MEMBER' && user.role !== 'ADMIN' ? ['dashboard' as Page] : []), 'agenda', 'conges', 'equipe', ...(user.role === 'ADMIN' ? [] : ['visage' as Page]), 'activity', 'notifications', ...(user.role === 'MEMBER' || user.role === 'COORDINATOR' ? ['reviews' as Page] : []), ...manager, ...(user.role === 'ADMIN' ? ['admin' as Page] : [])];
 }
 function Home() {
   const { user, ready, logout } = useSession();
-  const [pendingArrivals, setPendingArrivals] = useState(0), [pendingReviews, setPendingReviews] = useState(0), [pendingLeaves, setPendingLeaves] = useState(0);
+  const [pendingArrivals, setPendingArrivals] = useState(0), [pendingReviews, setPendingReviews] = useState(0), [pendingLeaves, setPendingLeaves] = useState(0), [pendingFaces, setPendingFaces] = useState(0);
   const [peek, setPeek] = useState<Notification | null>(null), [myStatus, setMyStatus] = useState<AvailabilityStatus | null>(null);
   const seen = useRef<number | null>(null);
   const insets = useSafeAreaInsets();
@@ -54,6 +55,7 @@ function Home() {
       calls.push(api<ArrivalReview[]>('GET', '/presence/reviews').then((rows) => setPendingArrivals(rows.filter((r) => r.reviewStatus === 'PENDING' && r.userId !== user.id).length)));
       calls.push(api<Justification[]>('GET', '/justifications').then((rows) => setPendingReviews(rows.filter((r) => r.status === 'PENDING' && r.userId !== user.id).length)));
       calls.push(api<Leave[]>('GET', '/leaves').then((rows) => setPendingLeaves(rows.filter((r) => r.status === 'PENDING' && r.userId !== user.id).length)));
+      calls.push(api<FaceRequest[]>('GET', '/users/face/requests').then((rows) => setPendingFaces(rows.filter((r) => r.userId !== user.id).length)));
     } else { setPendingArrivals(0); setPendingReviews(0); setPendingLeaves(0); }
     await Promise.allSettled(calls);
   }, [user]);
@@ -82,6 +84,7 @@ function Home() {
   nav.current = (link: string) => navigate(link);
   function navigate(link: string) {
     const destination = link.replace(/^#/, '').split('/')[0] ?? '';
+    if (link.startsWith('#admin/faces') && pages.includes('faces')) { setPage('faces'); return; }
     if (destination === 'admin') { if (user?.role === 'ADMIN') setPage('admin'); else setLogoutError('Cette page d’administration n’est pas encore disponible sur mobile.'); return; }
     if (pages.includes(destination as Page)) setPage(destination as Page);
     else if (destination === 'arrivees' && pages.includes('pointage')) setPage('pointage');
@@ -89,7 +92,6 @@ function Home() {
   }
   let content: React.ReactNode;
   switch (current) {
-    case 'pointage': content = <Punch user={user} />; break;
     case 'dashboard': content = <Dashboard user={user} />; break;
     case 'tasks': content = <Tasks user={user} />; break;
     case 'agenda': content = <Agenda user={user} />; break;
@@ -104,9 +106,12 @@ function Home() {
     case 'devices': content = <Devices />; break;
     case 'admin': content = <Admin />; break;
     case 'equipe': content = <Team user={user} onStatus={setMyStatus} />; break;
+    case 'visage': content = <MyFace user={user} />; break;
+    case 'faces': content = <FaceReviews user={user} />; break;
+    case 'pointage': content = <Punch user={user} onFace={() => setPage('visage')} />; break;
     default: content = null;
   }
-  const count = (p: Page) => p === 'arrivees' ? pendingArrivals : p === 'reviews_team' ? pendingReviews : p === 'conges' ? pendingLeaves : 0;
+  const count = (p: Page) => p === 'arrivees' ? pendingArrivals : p === 'reviews_team' ? pendingReviews : p === 'conges' ? pendingLeaves : p === 'faces' ? pendingFaces : 0;
   const Dot = ({ n, ring }: { n: number; ring: string }) => n > 0 ? <View style={{ position: 'absolute', right: -9, top: -6, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.accent, borderWidth: 2, borderColor: ring, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>{n > 99 ? '99+' : n}</Text></View> : null;
   return <View style={{ flex: 1, backgroundColor: c.bg }}>
     {/* En-tête : profil à gauche, notifications à droite */}
