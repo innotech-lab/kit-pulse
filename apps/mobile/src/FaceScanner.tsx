@@ -58,7 +58,8 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   const VC = native?.VC, FD = native?.FD, NativeCamera = VC?.Camera as unknown as React.ComponentType<Record<string, unknown>>;
   const device = VC?.useCameraDevice('front');
   const permission = VC?.useCameraPermission();
-  const photoOutput = VC?.usePhotoOutput({ quality: 0.85 });
+  const photoOptions = useMemo(() => ({ quality: 0.85 }), []);
+  const photoOutput = VC?.usePhotoOutput(photoOptions);
   useEffect(() => { if (permission && !permission.hasPermission) void permission.requestPermission(); }, [permission?.hasPermission]);
   async function captureNative() {
     if (shooting || !photoOutput) return;
@@ -66,7 +67,7 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
     // La caméra peut être en train de se (re)brancher : on réessaie quelques fois avant d'abandonner.
     for (let i = 0; i < 4; i++) {
       try { const p = await photoOutput.capturePhoto({}, {}); const path = await p.saveToTemporaryFileAsync(); await keep(path.startsWith('file://') ? path : `file://${path}`); break; }
-      catch { if (i === 3) { setError('La photo n’a pas pu être prise, gardez la position un instant'); holdSince.current = null; } else await new Promise((r) => setTimeout(r, 350)); }
+      catch (e) { console.warn('[FaceScanner] capture', i, e instanceof Error ? e.message : String(e)); if (i === 3) { setError('La photo n’a pas pu être prise, gardez la position un instant'); holdSince.current = null; } else await new Promise((r) => setTimeout(r, 350)); }
     }
     setShooting(false);
   }
