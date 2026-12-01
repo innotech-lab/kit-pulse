@@ -1,13 +1,15 @@
-# Mise en production automatique de l'app mobile, à chaque push sur `main` qui touche l'app.
+# Mise en production automatique de l'app mobile, à chaque push sur `mobile` qui touche l'app.
+# Branches : `develop` = développement (web et mobile) ; `mobile` = versions publiées de l'app ;
+# `main` = production du serveur et du web (ne déclenche jamais ce workflow).
 # - Le code natif n'a pas changé (même empreinte qu'un APK déjà compilé) → simple mise à jour (EAS Update) :
 #   les téléphones affichent la fenêtre « Nouvelle mise à jour ».
 # - Le code natif a changé (nouveau module, icône, autorisation…) → nouvel APK de production à installer.
-# Rappel : déployer le serveur AVANT de pousser sur main, sinon l'app appellerait des routes absentes.
+# Rappel : déployer le serveur (main) AVANT de pousser sur mobile, sinon l'app appellerait des routes absentes.
 name: Production mobile
 
 on:
   push:
-    branches: ['main']
+    branches: ['mobile']
     paths: ['apps/mobile/**', 'packages/contracts/**']
 
 concurrency:
