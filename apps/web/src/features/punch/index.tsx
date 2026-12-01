@@ -1,6 +1,6 @@
 // Alain. Pointage (WEB-PUNCH-001/002) : une seule action proposee, la suivante ; frise de la journee ; semaine en cours.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AttendanceDay, FaceCheckResult, Punch, PunchType } from '@kit-pulse/contracts';
+import { lateness, lateLabel, type AttendanceDay, type FaceCheckResult, type Punch, type PunchType } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import { defaultDeviceLabel, proveDevice } from '../../core/device.ts';
 import { useHeadPose, type HeadPose } from '../../ui/headPose.ts';
@@ -119,6 +119,7 @@ function PunchPage() {
   const now = useNow();
   const [today, setToday] = useState<{ workDate: string; punches: Punch[]; next: PunchType } | null>(null);
   const [week, setWeek] = useState<AttendanceDay[] | null>(null);
+  const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; graceMinutes?: number }[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<string | null>(null);
@@ -131,6 +132,7 @@ function PunchPage() {
     const { from, to } = weekBounds();
     api<{ workDate: string; punches: Punch[]; next: PunchType }>('GET', '/presence/me/today').then(setToday).catch((e: Error) => setError(e.message));
     api<AttendanceDay[]>('GET', `/attendance/me?from=${from}&to=${to}`).then(setWeek).catch(() => setWeek([]));
+    api<{ weekday: number; startTime: string; graceMinutes?: number }[]>('GET', '/attendance/schedule').then(setSchedule).catch(() => setSchedule([]));
   }, []);
   useEffect(load, [load]);
   useAutoRefresh(load);
@@ -163,7 +165,8 @@ function PunchPage() {
   const outs = valid.filter((p) => p.type === 'OUT');
   const firstIn = ins[0]?.at ?? null;
   const lastOut = today?.next === 'IN' && outs.length ? outs[outs.length - 1]!.at : null;
-  const late = firstIn ? minutesOf(firstIn) > 8 * 60 + 10 : false;
+  const lateInfo = today ? lateness({ now, schedule, day: week?.find((d) => d.workDate === today.workDate) ?? null, firstIn }) : null;
+  const late = lateInfo?.kind === 'arrived' || (firstIn ? minutesOf(firstIn) > 8 * 60 + 10 && !schedule.length : false);
   const next = today?.next ?? 'IN';
   /** Apres un depart : simple retour (sans photo ni validation RH). */
   const isReturn = next === 'IN' && ins.length > 0;
@@ -223,7 +226,7 @@ function PunchPage() {
             <p className="muted">
               {!today ? 'Lecture de vos pointages…'
                 : !firstIn ? 'Pas encore pointé aujourd’hui'
-                : next === 'OUT' ? `Arrivé à ${hhmm(firstIn)}${late ? ` · ${formatDuration(minutesOf(firstIn) - 8 * 60)} de retard` : ' · à l’heure'}`
+                : next === 'OUT' ? `Arrivé à ${hhmm(firstIn)}${lateInfo?.kind === 'arrived' ? ` · ${lateLabel(lateInfo.minutes)} de retard` : ' · à l’heure'}`
                 : `Journée terminée à ${hhmm(lastOut ?? firstIn)}`}
             </p>
           </div>
@@ -242,6 +245,10 @@ function PunchPage() {
           {STEPS.map((s, i) => <li key={s.key} className={i < stepIndex || (done && i <= stepIndex) ? 'is-done' : i === stepIndex ? 'is-current' : ''}>{s.label}</li>)}
         </ol>}
         {done && <Notice tone="ok">{done.type === 'IN' ? 'Arrivée' : 'Départ'} enregistré à {hhmm(done.at)}{done.type === 'IN' ? ' · en attente de validation par les RH' : ''}</Notice>}
+        {lateInfo && <Notice tone={lateInfo.kind === 'arrived' && lateInfo.justified ? 'ok' : 'warn'}>
+          <strong>{lateInfo.kind === 'running' ? `Vous êtes en retard de ${lateLabel(lateInfo.minutes)}` : `Arrivé avec ${lateLabel(lateInfo.minutes)} de retard`}</strong>
+          {' · '}{lateInfo.kind === 'running' ? `La journée commençait à ${lateInfo.start}. Pointez votre arrivée dès que vous êtes là.` : lateInfo.justified ? 'Retard justifié.' : lateInfo.justificationPending ? 'Justification envoyée, en attente des RH.' : <>Début à {lateInfo.start}. <a href="#attendance">Justifier ce retard</a></>}
+        </Notice>}
         {error && <Notice tone="danger">{error}</Notice>}
       </section>
 

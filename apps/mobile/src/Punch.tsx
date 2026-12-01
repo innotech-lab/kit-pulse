@@ -7,7 +7,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
-import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type MyFaceStatus, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User } from '@kit-pulse/contracts';
+import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type MyFaceStatus, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User, lateness, lateLabel } from '@kit-pulse/contracts';
 import { api } from './api';
 import { proveDevice } from './device';
 import { ArrivalCamera } from './ArrivalCamera';
@@ -30,11 +30,11 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
   } catch { return { geo: null, geoError: 'UNAVAILABLE' }; }
 }
 
-export function Punch({ user, onFace }: { user: User; onFace?: () => void }) {
+export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => void; onJustify?: () => void }) {
   const c = useTheme(), insets = useSafeAreaInsets();
   const [today, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
   const [clock, setClock] = useState(() => new Date()), [refreshing, setRefreshing] = useState(false);
-  const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; endTime: string }[]>([]);
+  const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; endTime: string; graceMinutes?: number }[]>([]);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const [capturing, setCapturing] = useState(false), [images, setImages] = useState<string[]>([]), [result, setResult] = useState<FaceCheckResult | null>(null);
   const camera = useRef<CameraView>(null);
@@ -93,6 +93,8 @@ export function Punch({ user, onFace }: { user: User; onFace?: () => void }) {
   }
   const hours = schedule.find((s) => s.weekday === (clock.getDay() || 7));
   const todayKey = isoDay(clock);
+  const todayDay = week.find((d) => d.workDate === isoDay(clock));
+  const late = lateness({ now: clock, schedule, day: todayDay, firstIn: valid.find((p) => p.type === 'IN')?.at ?? null });
   const firstIn = valid.find((p) => p.type === 'IN'), lastOut = [...valid].reverse().find((p) => p.type === 'OUT');
   const workedToday = firstIn ? Math.max(0, Math.round(((today?.next === 'OUT' ? clock.getTime() : lastOut ? new Date(lastOut.at).getTime() : clock.getTime()) - new Date(firstIn.at).getTime()) / 60000)) : 0;
   const state = !today ? '' : !hasArrival ? 'Pas encore pointé' : today.next === 'OUT' ? 'Au bureau' : 'Sorti';
@@ -121,6 +123,14 @@ export function Punch({ user, onFace }: { user: User; onFace?: () => void }) {
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={19} color={c.accent} /></View>
       <View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '700' }}>{face.request?.status === 'REJECTED' ? 'Refaites l’enregistrement de votre visage' : 'Enregistrez votre visage'}</Text><Text style={{ color: c.muted, fontSize: 12 }}>Vos arrivées seront reconnues automatiquement</Text></View>
       <Icon name="chevron-right" size={20} color={c.muted} />
+    </Pressable></ListItem>}
+    {late && <ListItem index={1}><Pressable accessibilityRole={late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify ? 'button' : undefined} disabled={!(late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify)} onPress={onJustify} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: late.kind === 'arrived' && late.justified ? c.okSoft : c.warnSoft, borderRadius: 20, padding: 14 }}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="clock" size={19} color={late.kind === 'arrived' && late.justified ? c.ok : c.warn} /></View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: late.kind === 'arrived' && late.justified ? c.ok : c.warn, fontWeight: '800', fontSize: 15 }}>{late.kind === 'running' ? `Vous êtes en retard de ${lateLabel(late.minutes)}` : `Arrivé avec ${lateLabel(late.minutes)} de retard`}</Text>
+        <Text style={{ color: c.text2, fontSize: 12 }}>{late.kind === 'running' ? `La journée commençait à ${late.start}. Pointez votre arrivée dès que vous êtes là.` : late.justified ? 'Retard justifié.' : late.justificationPending ? 'Justification envoyée, en attente des RH.' : `Début à ${late.start}. Touchez ici pour justifier ce retard.`}</Text>
+      </View>
+      {late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify && <Icon name="chevron-right" size={20} color={c.muted} />}
     </Pressable></ListItem>}
     <ErrorText text={error} /><Notice text={message} />
 

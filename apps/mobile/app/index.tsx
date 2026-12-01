@@ -109,7 +109,7 @@ function Home() {
     case 'equipe': content = <Team user={user} onStatus={setMyStatus} />; break;
     case 'visage': content = <MyFace user={user} />; break;
     case 'faces': content = <FaceReviews user={user} />; break;
-    case 'pointage': content = <Punch user={user} onFace={() => setPage('visage')} />; break;
+    case 'pointage': content = <Punch user={user} onFace={() => setPage('visage')} onJustify={() => setPage('reviews')} />; break;
     default: content = null;
   }
   const count = (p: Page) => p === 'arrivees' ? pendingArrivals : p === 'reviews_team' ? pendingReviews : p === 'conges' ? pendingLeaves : p === 'faces' ? pendingFaces : 0;
