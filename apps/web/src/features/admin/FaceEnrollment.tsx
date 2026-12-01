@@ -23,7 +23,8 @@ export function ConsentLetter() {
 
 /** self : la personne enregistre son propre visage (lettre acceptée, validation par les RH). Sinon : l'admin, avec accord écrit. */
 export function FaceEnrollment({ person, status, onClose, onChanged, self = false }: { person: User; status: FaceStatus | null; onClose: () => void; onChanged: (status: FaceStatus | null, message: string) => void; self?: boolean }) {
-  const [guided, setGuided] = useState(false);
+  const [step, setStep] = useState<'consent' | 'guide' | 'shoot'>('consent');
+  const guided = step === 'shoot';
   const video = useRef<HTMLVideoElement>(null);
   const [photos, setPhotos] = useState<(string | null)[]>([null, null, null, null]);
   const [consent, setConsent] = useState(false);
@@ -38,6 +39,7 @@ export function FaceEnrollment({ person, status, onClose, onChanged, self = fals
   const hold = useRef(0);
 
   useEffect(() => {
+    if (!guided) return;
     let cancelled = false;
     let stream: MediaStream | null = null;
     setCamera('asking');
@@ -49,7 +51,7 @@ export function FaceEnrollment({ person, status, onClose, onChanged, self = fals
       if (!cancelled) setCamera('ready');
     }).catch(() => { if (!cancelled) { stream?.getTracks().forEach((track) => track.stop()); setCamera('error'); } });
     return () => { cancelled = true; stream?.getTracks().forEach((track) => track.stop()); };
-  }, [attempt]);
+  }, [attempt, guided]);
 
   const current = photos.findIndex((p) => p === null);
   const done = photos.filter(Boolean).length;
@@ -101,14 +103,23 @@ export function FaceEnrollment({ person, status, onClose, onChanged, self = fals
     <Modal open size="lg" dismissible={false} onClose={() => { if (!busy) onClose(); }}
       title={self ? 'Enregistrer mon visage' : `Enregistrer le visage de ${person.fullName}`}
       meta={status?.enrolled ? `Déjà enregistré${status.enrolledBy ? ` par ${status.enrolledBy}` : ''} · un nouvel enregistrement remplacera l’empreinte actuelle` : 'Quatre photos, en pleine lumière'}
-      footer={<>
+      footer={step === 'consent' ? <>
         {!self && status?.enrolled && <Button variant="ghost" icon="trash" disabled={busy} onClick={() => void remove()} className="push-left">Supprimer l’empreinte</Button>}
+        <Button variant="secondary" disabled={busy} onClick={onClose}>Annuler</Button>
+        <Button icon="chevronRight" disabled={!consent} onClick={() => setStep('guide')}>Continuer</Button>
+      </> : step === 'guide' ? <>
+        <Button variant="secondary" onClick={() => setStep('consent')}>Retour</Button>
+        <Button icon="camera" onClick={() => setStep('shoot')}>J’ai compris, commencer</Button>
+      </> : <>
         <Button variant="secondary" disabled={busy} onClick={onClose}>Annuler</Button>
         <Button icon="check" disabled={busy || !consent || done !== 4} onClick={() => void save()}>{busy ? 'Analyse du visage…' : self ? 'Envoyer aux RH' : 'Enregistrer le visage'}</Button>
       </>}>
       {error && <Notice tone="danger">{error}</Notice>}
 
-      {self && !consent && <ConsentLetter />}
+      <div className="enroll-steps">{(['consent', 'guide', 'shoot'] as const).map((k, i) => <span key={k} className={step === k ? 'is-current' : (['consent', 'guide', 'shoot'].indexOf(step) > i ? 'is-done' : '')}>{i + 1}. {k === 'consent' ? 'Consentement' : k === 'guide' ? 'Comment faire' : 'Photos'}</span>)}</div>
+
+      {step === 'consent' && <>
+      {self && <ConsentLetter />}
       <label className={`enroll-consent${consent ? ' is-on' : ''}`}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={busy} />
         {self ? <span><strong>{FACE_CONSENT_ACCEPT}</strong><small>Version {FACE_CONSENT_VERSION} de la lettre ci-dessus.</small></span> : <span>
@@ -116,13 +127,13 @@ export function FaceEnrollment({ person, status, onClose, onChanged, self = fals
           <small>Seule une empreinte du visage (128 nombres) est conservée, jamais les photos. Elle est supprimée quand le compte est désactivé.</small>
         </span>}
       </label>
+      </>}
 
-      {consent && !guided ? <div className="grid" style={{ justifyItems: 'center', gap: 12 }}>
+      {step === 'guide' ? <div className="grid" style={{ justifyItems: 'center', gap: 12 }}>
         <h3 style={{ margin: 0 }}>Comment faire le scan</h3>
         <p className="muted" style={{ margin: 0, textAlign: 'center' }}>Quatre photos, la tête bien droite, juste un peu tournée. Elles se prennent toutes seules quand la position est bonne.</p>
         <FaceGuide size={220} />
-        <Button icon="camera" onClick={() => setGuided(true)}>J’ai compris, commencer</Button>
-      </div> : <div className={`enroll${consent ? '' : ' is-locked'}`}>
+      </div> : step === 'shoot' && <div className={`enroll${consent ? '' : ' is-locked'}`}>
         <div className={`enroll-stage${flash ? ' is-flash' : ''}`}>
           <video ref={video} muted playsInline autoPlay aria-label="Aperçu de la webcam" />
           <svg className="enroll-guide" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

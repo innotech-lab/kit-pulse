@@ -712,3 +712,9 @@ textarea.letter-body:focus { outline: none; }
 .face-letter { display: grid; gap: 10px; max-height: 42vh; overflow: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); }
 .face-letter h3 { margin: 0; font-size: 15px; }
 .face-letter p { margin: 0; color: var(--text-2); line-height: 1.5; }
+
+/* Étapes de l'enregistrement du visage */
+.enroll-steps { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.enroll-steps span { padding: 4px 12px; border-radius: 999px; background: var(--sunken); color: var(--text-3); font-size: 13px; font-weight: 600; }
+.enroll-steps span.is-current { background: var(--accent); color: var(--on-accent); }
+.enroll-steps span.is-done { background: var(--accent-soft); color: var(--accent-ink); }
