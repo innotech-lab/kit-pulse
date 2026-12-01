@@ -36,6 +36,8 @@ async function toJpeg(uri: string, width: number) {
   return `data:image/jpeg;base64,${r.base64}`;
 }
 
+const CAM_STYLE = { flex: 1, transform: [{ scaleX: -1 }] };
+
 export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 }: { steps: ScanStep[]; onDone: (photos: string[]) => void; firstWidth?: number; otherWidth?: number }) {
   const c = useTheme(), insets = useSafeAreaInsets();
   const [photos, setPhotos] = useState<string[]>([]), [shooting, setShooting] = useState(false), [error, setError] = useState('');
@@ -100,6 +102,12 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
   const faceOptions = useMemo(() => ({ performanceMode: 'fast', runClassifications: false, runLandmarks: false, runContours: false, onFacesDetected: (f: never) => onFacesRef.current(f), onError: () => {} }), []);
   const faceOutput = FD?.useFaceDetectorOutput(faceOptions as never);
   const outputs = useMemo(() => [photoOutput, faceOutput].filter(Boolean), [photoOutput, faceOutput]);
+  // Caméra figée : un rafraîchissement de l'écran (horloge, compteurs…) ne doit jamais la reconfigurer, sinon elle se ferme
+  // et se rouvre et la photo échoue (« Camera is closed »). Elle ne change que si l'appareil ou les sorties changent.
+  const deviceId = (device as { id?: string } | undefined)?.id;
+  const cameraEl = useMemo(() => NativeCamera && device && photoOutput && faceOutput ? <NativeCamera style={CAM_STYLE} device={device} isActive outputs={outputs} /> : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [deviceId, outputs]);
 
   // ---------- Repli sans détection : compte à rebours ----------
   const camera = useRef<CameraView>(null), [ready, setReady] = useState(false);
@@ -122,7 +130,7 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
 
   return <View style={{ flex: 1 }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
     {native && device && permission?.hasPermission && photoOutput && faceOutput
-      ? <NativeCamera style={{ flex: 1, transform: [{ scaleX: -1 }] }} device={device} isActive outputs={outputs} />
+      ? cameraEl
       : native ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Spinner color="#fff" /></View>
       : <CameraView ref={camera} facing="front" style={{ flex: 1, transform: [{ scaleX: -1 }] }} onCameraReady={() => setReady(true)} />}
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#fff' }, flashStyle]} />
