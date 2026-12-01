@@ -1,27 +1,88 @@
 # Architecture
 
+## Vue d’ensemble
+
 ```
-Navigateur -> Agent local 127.0.0.1:47820 -> API -> SQLite
-              (lit la MAC du routeur, signe)
+ Navigateur (site web)        Téléphone Android (app)
+   React + Vite                 Expo / React Native
+        \                         /
+         \   HTTPS, cookie de    /
+          \  session httpOnly   /
+           v                   v
+        nginx (pulse.kit-hub.com, HTTPS)
+                    |
+        API Node.js + Express (apps/api)  ──►  Expo Push (notifications des téléphones)
+                    |
+           SQLite (node:sqlite)  +  data/photos (photos temporaires)
 ```
 
-| Brique | Choix | Raison |
+Un seul serveur sert l’API **et** le site web compilé (`apps/web/dist`). L’app mobile appelle la même API avec le même système de session.
+
+## Le dépôt
+
+| Dossier | Contenu |
+|---|---|
+| `packages/contracts` | **Le contrat partagé** : table des routes et droits (`routes.ts`), schémas Zod des données, énumérations, texte de la lettre de consentement, calcul du retard (`lateness.ts`). Importé par l’API, le web et le mobile |
+| `apps/api` | L’API : `core/` (configuration, sessions, droits, erreurs, audit, notifications), `modules/<nom>/` (une fonctionnalité par dossier), `face/` (reconnaissance du visage) |
+| `apps/web` | Le site : `core/` (session, appel API, découverte des pages), `ui/` (composants partagés, styles), `features/<nom>/` (une page par dossier) |
+| `apps/mobile` | L’app Android (Expo SDK 58, expo-router). Voir [MOBILE.md](MOBILE.md) |
+| `db` | Migrations SQL, seed de démonstration, empreinte, sauvegarde, création du premier admin |
+| `scripts` | Installation d’un poste, contrôle des zones de responsabilité, génération de la doc d’API |
+
+## Choix techniques
+
+| Brique | Choix | Pourquoi |
 |---|---|---|
-| Web | React + Vite + CSS | Connu, peu de dépendances |
-| API | Node + TypeScript + Express + Zod | Node exécute TypeScript directement : pas de build côté API |
-| Base | SQLite (`node:sqlite`, intégré à Node) | Rien à installer, base identique partout, suffisant pour environ 50 personnes et un seul serveur |
-| Agent | Node, sans dépendance native | Un navigateur ne peut pas lire la MAC d'un routeur |
-| Auth | Session en cookie httpOnly + SameSite=Strict | Révocable immédiatement, contrairement à un JWT |
+| Langage | TypeScript partout | Un seul langage, types partagés entre serveur et clients |
+| API | Node 24 + Express + Zod | Node exécute le TypeScript directement : pas d’étape de build côté serveur |
+| Base | SQLite intégré à Node | Rien à installer, base identique sur chaque poste, largement suffisant pour une équipe et un serveur |
+| Web | React + Vite, CSS maison | Peu de dépendances, rapide |
+| Mobile | Expo (React Native) | Une app Android maintenable par l’équipe web, mises à jour sans Play Store |
+| Sessions | Cookie `httpOnly`, `SameSite=Strict` | Révocable immédiatement (désactivation d’un compte), illisible par le JavaScript |
+| Visage | face-api (empreinte de 128 nombres) calculée sur le serveur | Aucune photo d’enregistrement conservée ; décision toujours validée par un humain |
 
-PostgreSQL sera utile si plusieurs serveurs API ou plusieurs sites écrivent en même temps. Pas avant.
+PostgreSQL ne deviendra utile que si plusieurs serveurs ou plusieurs sites écrivent en même temps.
 
-## Découverte automatique
-- API : `apps/api/src/modules/<nom>/index.ts` est monté sur `/api/<nom>`.
-- Web : `apps/web/src/features/<nom>/index.tsx` apparaît dans le menu.
-Personne ne modifie un fichier central pour ajouter une route ou une page.
+## Principes qui protègent le code
 
-## Règles
-- Les droits viennent de `packages/contracts/src/routes.ts`. `createModule` les applique.
-- Un module n'importe jamais l'intérieur d'un autre : seulement son `public.ts`.
-- Une écriture sensible appelle `audit(...)`. SQL toujours paramétré (`?`).
-- Le web utilise `api()` et peut donner un `mock` : il sert uniquement en développement tant que l'API répond 501.
+- **Découverte automatique.** `apps/api/src/modules/<nom>/index.ts` est monté sur `/api/<nom>` ; `apps/web/src/features/<nom>/index.tsx` apparaît dans le menu. Ajouter une fonctionnalité ne modifie aucun fichier central, ce qui évite les conflits.
+- **Les droits viennent du contrat.** Chaque route est déclarée une fois dans `packages/contracts/src/routes.ts` avec les rôles autorisés. `createModule` refuse une route non déclarée et applique les droits avant d’appeler le code. Un test vérifie toutes les routes. Le web et le mobile masquent les menus selon le rôle, mais **la sécurité est toujours côté serveur**.
+- **Protection CSRF** : toute écriture exige l’en-tête `X-KitPulse: 1`, qu’un site tiers ne peut pas envoyer.
+- **Isolation des modules** : un module n’utilise un autre que par son `public.ts`.
+- **Traçabilité** : les écritures sensibles (décisions RH, corrections, comptes) passent par `audit(...)`.
+- **Calcul à la lecture** : retards, absences et journées sont calculés quand on les lit, à partir des pointages, de l’horaire, des jours fériés et des congés. Rien à recalculer la nuit, rien de désynchronisé.
+
+## Rôles
+
+| Rôle | Code | Peut en plus d’un membre |
+|---|---|---|
+| Équipe | `MEMBER` | Son pointage, ses présences, justifications, congés, tâches, agenda, statut, visage |
+| Coordination | `COORDINATOR` | Tableau de bord, présences et tâches de l’équipe, attribuer des tâches |
+| Ressources humaines | `HR` | Valider arrivées, justifications, congés, visages ; horaires et jours fériés ; corrections de pointage |
+| Administration | `ADMIN` | Tout, plus les comptes, appareils, domaine e-mail et réglages |
+
+## Le pointage d’une arrivée
+
+Une arrivée rassemble plusieurs indices. **Rien ne bloque une personne** : tout ce qui est douteux est signalé, et **les RH valident chaque arrivée**.
+
+1. **Défi** : le client demande un nonce à usage unique (`POST /presence/challenge`), ce qui empêche de rejouer une ancienne requête.
+2. **Appareil** : le navigateur ou le téléphone signe le défi avec une clé propre à l’appareil, non extractible. Le serveur reconnaît l’appareil de la personne, celui d’un collègue (nommé) ou un appareil inconnu.
+3. **Lieu** : position GPS et précision, comparées à celles du KiT Hub (rayon configurable par l’administration).
+4. **Visage** : trois photos (de face, tête tournée, de face). Le serveur calcule l’empreinte, la compare à celle enregistrée (seuil `FACE_MATCH_DISTANCE`) et vérifie que la tête a bougé entre les images (contrôle du vivant, `FACE_LIVENESS_MIN_YAW`).
+5. **Validation RH** : la photo et les verdicts apparaissent dans « Arrivées à valider ». La photo est supprimée au bout de 7 jours.
+
+Le départ : appareil et lieu, sans photo. Après 21:00, une journée sans départ est close (personne n’apparaît « présent »).
+
+## Le visage
+
+- **Enregistrement par la personne elle-même** : lettre de consentement versionnée (`packages/contracts/src/faceConsent.ts`), tutoriel animé, scan avec prise automatique (détection sur l’appareil : face-api dans le navigateur, ML Kit sur Android). Les photos vont dans une **demande** (`face_requests`) que les RH ou l’administration valident ; seule l’empreinte validée passe dans `face_templates`, la seule table utilisée pour reconnaître. Les photos de la demande sont supprimées après la décision.
+- **Enregistrement par l’administration** : même scan, avec accord écrit de la personne.
+- **Retrait du consentement** : l’empreinte est supprimée immédiatement. Elle l’est aussi à la désactivation du compte.
+
+## Les notifications
+
+`notify(...)` écrit une notification (cloche du web et du mobile, avec un lien vers la bonne page) et l’envoie en push aux téléphones de la personne via le service Expo Push, qui passe par Firebase Cloud Messaging. Le push n’est envoyé qu’en production ou avec `PUSH_ENABLED=true`. Un téléphone désinstallé est oublié automatiquement.
+
+## Le retard
+
+Le calcul est partagé (`packages/contracts/src/lateness.ts`) pour que le web et le mobile affichent la même chose : avant l’arrivée, « retard en cours » une fois l’heure de début et la tolérance passées ; après une arrivée tardive, le retard constaté (celui du serveur quand il est connu), justifié ou non. Rien les jours non travaillés, fériés, en congé, ni après 21:00.

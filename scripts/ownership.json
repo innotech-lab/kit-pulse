@@ -6,5 +6,5 @@
   "Beoline": ["apps/api/src/modules/tasks/*", "apps/api/src/modules/availability/*", "apps/api/src/modules/audit/*", "db/seed/40_tasks.ts"],
   "Alain": ["packages/contracts/*", "apps/api/src/modules/agenda/*", "db/seed/50_agenda.ts", "apps/web/*", "apps/web/src/core/*", "apps/web/src/features/punch/*", "apps/web/src/features/agenda/*", "docs/API.md"],
   "Abigael": ["apps/web/src/features/tasks/*", "apps/web/src/features/team/*", "apps/web/src/features/attendance/*", "apps/web/src/features/reviews/*", "docs/GUIDE-UTILISATEUR.md"],
-  "Francis": ["apps/web/src/ui/*", "apps/web/public/*", "apps/web/src/features/dashboard/*", "apps/web/src/features/admin/*", "docs/*", "README.md", ".github/*", ".githooks/*", "scripts/*", ".gitignore", ".gitattributes", ".editorconfig"]
+  "Francis": ["apps/mobile/*", "apps/web/src/ui/*", "apps/web/public/*", "apps/web/src/features/dashboard/*", "apps/web/src/features/admin/*", "docs/*", "README.md", ".github/*", ".githooks/*", "scripts/*", ".gitignore", ".gitattributes", ".editorconfig"]
 }

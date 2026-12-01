@@ -1,45 +1,92 @@
 # Guide utilisateur KIT-Pulse
 
-Ce guide décrit les pages Web et leurs limites actuelles. Les données affichées avec la mention **Démonstration** sont fictives et locales au navigateur : elles ne décrivent aucune personne réelle et ne sont pas enregistrées par le serveur.
+KIT-Pulse s’utilise sur le web (https://pulse.kit-hub.com) ou avec l’app Android. Le compte, les données et les règles sont les mêmes des deux côtés.
 
-## Se connecter et naviguer
+## Se connecter
 
-Connectez-vous avec votre compte KIT-Pulse. Les pages autorisées pour votre rôle apparaissent dans la navigation. Les contrôles de rôle de l’interface facilitent la navigation ; l’API reste responsable de vérifier les droits à chaque requête. En cas d’erreur de chargement, un message est affiché dans la page. Réessayez lorsque le service est disponible ou contactez votre administrateur si votre session a expiré.
+1. Entrez votre adresse e-mail et votre mot de passe. L’œil à côté du champ affiche le mot de passe.
+2. **Première connexion** : vous avez reçu un mot de passe temporaire. KIT-Pulse vous demande aussitôt d’en choisir un nouveau : saisissez le mot de passe temporaire, puis le nouveau deux fois (10 caractères minimum).
+3. **Mot de passe oublié** : demandez une réinitialisation à l’administration.
+4. Pour vous déconnecter : sur le web, le bouton en bas du menu ; sur l’app, « Mon compte » (icône de profil en haut à gauche).
 
-## Équipe et disponibilités
+## Installer l’app Android
 
-Ouvrez **Équipe** pour consulter les disponibilités renvoyées par le service. Le statut est indiqué par un symbole accompagné d’un libellé textuel : Libre, Occupé, En réunion, Sur le terrain ou Hors ligne. Vous pouvez filtrer la liste par nom et par statut.
+1. Ouvrez sur le téléphone le lien de l’APK partagé par l’administration (ou scannez son QR code).
+2. Android demande d’autoriser l’installation depuis cette source : acceptez pour cette fois.
+3. À la première ouverture, l’écran « Bienvenue » demande trois autorisations : **Caméra** (scan du visage au pointage), **Localisation** (vérifier que vous êtes au KiT Hub, seulement au moment du pointage) et **Notifications**. Touchez « Tout autoriser », ou « Plus tard » pour les accorder au moment où elles servent.
+4. Les mises à jour arrivent seules : une fenêtre « Nouvelle mise à jour » s’affiche, touchez « Installer maintenant » et l’app redémarre. La version installée est indiquée en bas de « Mon compte ».
 
-Le formulaire **Mon statut** permet de choisir votre statut et une note facultative, puis de sélectionner **Mettre à jour mon statut**. Attendez le message de résultat avant de quitter la page. Si l’API n’est pas encore disponible, une démonstration peut être montrée en environnement de développement ; les changements locaux ne sont alors pas publiés.
+Sur l’app, la barre du bas donne accès aux pages principales ; le bouton du milieu est le pointage. La cloche, en haut à droite, ouvre les notifications.
 
-## Mes tâches
+## Pour tout le monde
 
-Ouvrez **Mes tâches** pour voir les tâches du jour ainsi que les tâches inachevées des jours précédents. Le titre, la description, la date, la priorité, le statut et la progression sont affichés. Déplacez le curseur puis sélectionnez **Enregistrer la progression** ; atteindre 100 % passe la tâche à Terminée. Une tâche annulée ne peut pas être modifiée par le curseur.
+### Pointer
 
-Le formulaire **Créer une tâche** demande un titre, une date de travail, une priorité et, si nécessaire, une description. Un membre crée une tâche pour soi. Les rôles ADMIN, HR et COORDINATOR peuvent choisir un destinataire ; son statut de disponibilité est affiché au moment du choix. Sélectionnez **Créer la tâche** et vérifiez le message de résultat.
+- **Arrivée** : « Pointer mon arrivée ». Sur l’app, le scan du visage s’ouvre : suivez les consignes (de face, tournez légèrement la tête, de face), les photos se prennent toutes seules. Sur le web, la webcam fait de même. Votre appareil et votre position sont aussi vérifiés. Les RH valident ensuite l’arrivée.
+- **Départ** : « Pointer mon départ », après confirmation.
+- La frise montre votre journée ; la semaine en cours est en dessous.
 
-La liste réelle dépend de TASK-001, la création de TASK-003 et la sauvegarde de la progression de TASK-004. L’attribution à une autre personne dépend aussi de l’API de disponibilités AVL-001. Quand une route répond 501 en développement, la page peut montrer une simulation locale clairement identifiée. Les personnes fictives proposées en démo ne peuvent pas être destinataires d’une vraie création. Une simulation ne constitue pas une tâche réelle et disparaît au rechargement. Une erreur autre que 501 est signalée et n’est pas transformée en succès.
+### Retards
 
-## Pointage et présences
+- Si l’heure de début est passée (08:00, avec 10 minutes de tolérance) et que vous n’avez pas pointé, la page Pointage affiche « Vous êtes en retard de … ».
+- Après une arrivée en retard : « Arrivé avec … de retard ». Le bouton **Justifier** ouvre directement une justification avec le type et la date déjà remplis : il ne reste qu’à écrire le motif.
 
-Le pointage se fait depuis la page **Pointage**, dans le navigateur. À l’arrivée, une fenêtre s’ouvre : la caméra prend une photo guidée, le visage est analysé et le résultat s’affiche avant l’envoi. Votre appareil et votre position au KiT Hub sont aussi vérifiés. Les RH valident chaque arrivée. Le départ se pointe en un clic, après confirmation.
+### Justifications
 
-La page **Présences** présente le statut de chaque journée, les heures d’entrée et de sortie, les retards et l’état de justification. « Justifié » et « non justifié » sont indiqués séparément ; une demande en attente ou refusée ne compte pas comme acceptée. Si aucune sortie n’est enregistrée, la page l’indique.
+Dans « Mes présences » (web) ou « Mes justifications » (app) : choisissez Retard ou Absence, la date, écrivez le motif (1 000 caractères maximum) et envoyez. Les RH acceptent ou refusent ; vous êtes notifié, avec leur motif en cas de refus.
 
-La consultation des journées dépend d’ATT-001, qui renvoie actuellement 501. Les journées affichées en démonstration ne sont que des exemples et ne sont pas vos données de présence.
+### Mes présences
 
-## Déposer une justification
+Toutes vos journées : présent, en retard, absent, en congé, férié, avec les heures d’arrivée et de départ, l’état des justifications et les heures en dehors de l’horaire.
 
-Dans **Présences**, choisissez Retard ou Absence, indiquez la date concernée et saisissez un motif (1 000 caractères maximum), puis sélectionnez **Déposer la justification**. Le message confirme si le dépôt a été reçu. Après réception réelle, son état apparaît dans **Mes justifications** : en attente, acceptée ou refusée, avec la note de traitement éventuelle.
+### Congés
 
-Le dépôt et la consultation personnelle dépendent de JUS-001. Tant que ces routes répondent 501, les entrées faites en démonstration restent locales et ne sont ni transmises ni conservées par le serveur. Ne les considérez pas comme une demande déposée.
+Choisissez le type, les dates et rédigez la demande (une lettre est proposée). Suivez son état ; vous pouvez retirer votre demande tant qu’elle est en attente. Une fois accordé, un congé ne peut être annulé que par les RH (retour anticipé). Les jours de congé accordés comptent « En congé », ni absence ni retard.
 
-## Traiter les justifications (ADMIN et HR)
+### Tâches, agenda, récap
 
-La page **Justifications à traiter** est réservée aux rôles ADMIN et HR. Pour chaque demande en attente, vérifiez le type, la date et le motif. Choisissez **Accepter** ou **Refuser**. Une confirmation est demandée avant un refus.
+- **Mes tâches** : vos tâches du jour et celles qui restent ; mettez à jour la progression (100 % = terminée).
+- **Agenda** : réunions, événements et créneaux de vos tâches.
+- **Récap d’activité** : le résumé de votre période (présences, tâches), exportable en PDF sur l’app.
 
-Le traitement réel dépend de JUS-002. L’API doit enregistrer et auditer la décision. Si la page indique que vous êtes en démonstration, les actions sont simulées localement et ne constituent pas une décision officielle. N’utilisez pas la démonstration pour traiter une demande réelle.
+### Équipe
 
-## Fonctionnalités non décrites comme disponibles
+Voyez qui est disponible et changez votre statut : Libre, Occupé, En réunion, Sur le terrain, Hors ligne.
 
-L’agenda apparaît dans la navigation, mais sa réalisation est encore en cours. Les simulations locales de tâches, disponibilités, présences et justifications sont destinées au développement uniquement. Une page qui affiche une erreur ne signifie pas que l’action a été enregistrée.
+### Notifications
+
+La cloche indique les nouveautés (décisions, tâches, agenda…). Toucher une notification ouvre la page concernée. Sur l’app, elles arrivent aussi quand l’app est fermée.
+
+### Mon visage
+
+Enregistrer votre visage permet de vous reconnaître au pointage.
+
+1. **Lettre de consentement** : lisez-la et acceptez-la. Seule une empreinte (une suite de nombres) est gardée, jamais la photo. Vous pouvez retirer votre consentement à tout moment.
+2. **Comment faire** : une animation montre les bons gestes (de face, un peu à gauche, un peu à droite) et les erreurs à éviter (tête penchée, profil).
+3. **Photos** : les photos se prennent toutes seules quand la position est bonne. Envoyez aux RH.
+4. Les RH valident ou refusent (avec un motif) ; vous êtes notifié. En cas de refus, recommencez.
+
+« Retirer mon consentement » supprime immédiatement votre empreinte.
+
+## Coordination
+
+En plus : le **tableau de bord** (présences du jour, de la semaine, du mois), les présences et tâches de l’équipe, et l’attribution de tâches à une personne (sa disponibilité est affichée au moment du choix).
+
+## Ressources humaines
+
+En plus :
+
+- **Arrivées à valider** : photo, visage reconnu ou non, lieu, appareil ; valider ou refuser.
+- **Justifications à traiter** : accepter ou refuser avec un motif.
+- **Congés** : accorder ou refuser les demandes, annuler un congé accordé en cas de retour anticipé (les jours déjà passés restent en congé).
+- **Présences de l’équipe** : par jour ou par personne, sur un jour, une semaine ou un mois ; correction motivée d’un pointage.
+- **Visages à valider** : vérifier les 4 photos, valider ou refuser (motif obligatoire) ; les photos sont supprimées après la décision. « Inviter les personnes sans visage » leur envoie une notification.
+- **Horaires et jours fériés**.
+
+## Administration
+
+En plus de tout ce qui précède : comptes (création, rôle, désactivation, réinitialisation du mot de passe), appareils, position et rayon du KiT Hub, domaine e-mail, enregistrement du visage d’une personne avec son accord écrit.
+
+## Besoin d’aide
+
+Une question ou un problème : contactez l’administration. Pour un bug, notez la page, l’heure et ce que vous avez fait, avec une capture d’écran si possible (sans mot de passe visible).
