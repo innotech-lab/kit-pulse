@@ -98,14 +98,8 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
 
   // ---------- Repli sans détection : compte à rebours ----------
   const camera = useRef<CameraView>(null), [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (native || !ready || shooting || photos.length >= steps.length) return;
-    setCount(COUNT); ring.value = 0;
-    ring.value = withTiming(1, { duration: COUNT * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
-    const ticks = [1, 2].map((s) => setTimeout(() => setCount(COUNT - s), s * 1000));
-    const t = setTimeout(() => void captureFallback(), COUNT * 1000);
-    return () => { ticks.forEach(clearTimeout); clearTimeout(t); };
-  }, [ready, photos.length, shooting]);
+  // Sans détection (Expo Go) : pas de compte à rebours, la photo se prend au toucher du déclencheur.
+  void ready;
   async function captureFallback() {
     if (shooting || !camera.current) return;
     setShooting(true); setError(''); flashNow();
@@ -154,9 +148,9 @@ export function FaceScanner({ steps, onDone, firstWidth = 480, otherWidth = 320 
       {error ? <Text style={{ color: '#ffb4ab', textAlign: 'center' }}>{error}</Text> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Prendre la photo maintenant" disabled={shooting} onPress={() => void (native ? captureNative() : captureFallback())} style={{ width: 84, height: 84, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={84} height={84} style={{ position: 'absolute' }}><Circle cx="42" cy="42" r="36" stroke="rgba(255,255,255,0.25)" strokeWidth="5" fill="none" /><AnimatedCircle cx="42" cy="42" r="36" stroke={native ? '#5fcf93' : c.accent} strokeWidth="5" fill="none" strokeLinecap="round" strokeDasharray="226" animatedProps={ringProps} transform="rotate(-90 42 42)" /></Svg>
-        <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>{shooting ? <Spinner color={c.accent} /> : native ? <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: ok ? '#5fcf93' : c.accent }} /> : <Text style={{ color: c.accent, fontSize: 24, fontWeight: '800' }}>{count}</Text>}</View>
+        <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>{shooting ? <Spinner color={c.accent} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: ok ? '#5fcf93' : c.accent }} />}</View>
       </Pressable>
-      <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>{native ? 'Photo automatique dès que la position est bonne' : 'Photo automatique · touchez pour la prendre maintenant'}</Text>
+      <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>{native ? 'Photo automatique dès que la position est bonne' : 'Touchez le bouton pour prendre la photo (détection disponible dans l’app installée)'}</Text>
     </View>
   </View>;
 }
