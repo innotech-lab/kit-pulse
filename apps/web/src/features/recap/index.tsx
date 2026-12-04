@@ -1,7 +1,7 @@
 // Recap d'activite : ce que la personne a fait sur la semaine ou le mois (taches, notes, agenda, presence).
 // Chacun voit le sien ; les RH et l'administration choisissent la personne. Export PDF pour les rapports.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ActivityReport, DirectoryEntry, EventKind, TaskStatus } from '@kit-pulse/contracts';
+import { siteLocalNow, siteDay, siteTime, type ActivityReport, type DirectoryEntry, type EventKind, type TaskStatus } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -22,7 +22,7 @@ function bounds(period: Period, anchor: Date) {
 }
 const move = (period: Period, d: Date, n: number) => period === 'month' ? new Date(d.getFullYear(), d.getMonth() + n, 1) : new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * n);
 const day = (d: string) => new Date(`${d.slice(0, 10)}T12:00`).toLocaleDateString('fr', { weekday: 'short', day: 'numeric', month: 'short' });
-const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
+const hm = (iso: string) => siteTime(iso);
 const STATUS: Record<TaskStatus, string> = { TODO: 'À faire', DOING: 'En cours', BLOCKED: 'Bloquée', DONE: 'Terminée', CANCELLED: 'Annulée' };
 const KIND: Record<EventKind, string> = { MEETING: 'Réunion', FIELD: 'Terrain', FOCUS: 'Travail concentré', OTHER: 'Autre' };
 
@@ -30,13 +30,13 @@ function RecapPage() {
   const { user } = useSession();
   const manager = user?.role === 'ADMIN' || user?.role === 'HR';
   const [period, setPeriod] = useState<Period>('week');
-  const [anchor, setAnchor] = useState(() => new Date());
+  const [anchor, setAnchor] = useState(() => siteLocalNow());
   const [person, setPerson] = useState('');
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [report, setReport] = useState<ActivityReport | null>(null);
   const [error, setError] = useState('');
   const b = useMemo(() => bounds(period, anchor), [period, anchor]);
-  const current = useMemo(() => bounds(period, new Date()).from === b.from, [period, b.from]);
+  const current = useMemo(() => bounds(period, siteLocalNow()).from === b.from, [period, b.from]);
 
   useEffect(() => {
     if (!manager) return;
@@ -57,17 +57,17 @@ function RecapPage() {
   const r = report;
   const notesByDay = useMemo(() => {
     const m = new Map<string, ActivityReport['notes']>();
-    for (const n of r?.notes ?? []) { const k = new Date(n.at).toLocaleDateString('en-CA'); m.set(k, [...(m.get(k) ?? []), n]); }
+    for (const n of r?.notes ?? []) { const k = siteDay(n.at); m.set(k, [...(m.get(k) ?? []), n]); }
     return [...m.entries()];
   }, [r]);
   const label = `${period === 'week' ? 'de la ' : 'de '}${b.label}`;
 
   return <Page title="Récap d’activité" meta={`${r ? r.person.fullName : user?.fullName ?? ''} · ${b.label}`}
     actions={<>
-      <div className="segmented" role="group" aria-label="Période">{(['week', 'month'] as const).map((p) => <button key={p} type="button" aria-pressed={period === p} onClick={() => { setPeriod(p); setAnchor(new Date()); }}>{p === 'week' ? 'Semaine' : 'Mois'}</button>)}</div>
+      <div className="segmented" role="group" aria-label="Période">{(['week', 'month'] as const).map((p) => <button key={p} type="button" aria-pressed={period === p} onClick={() => { setPeriod(p); setAnchor(siteLocalNow()); }}>{p === 'week' ? 'Semaine' : 'Mois'}</button>)}</div>
       <div className="week-nav">
         <IconButton icon="chevronLeft" label={period === 'week' ? 'Semaine précédente' : 'Mois précédent'} onClick={() => setAnchor(move(period, anchor, -1))} />
-        <Button variant="secondary" size="sm" disabled={current} onClick={() => setAnchor(new Date())}>{period === 'week' ? 'Cette semaine' : 'Ce mois'}</Button>
+        <Button variant="secondary" size="sm" disabled={current} onClick={() => setAnchor(siteLocalNow())}>{period === 'week' ? 'Cette semaine' : 'Ce mois'}</Button>
         <IconButton icon="chevronRight" label={period === 'week' ? 'Semaine suivante' : 'Mois suivant'} disabled={current} onClick={() => setAnchor(move(period, anchor, 1))} />
       </div>
       {manager && <select className="compact-select" aria-label="Récap de" value={person} onChange={(e) => setPerson(e.target.value)}>

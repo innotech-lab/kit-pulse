@@ -7,7 +7,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Crypto from 'expo-crypto';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
-import type { FaceStatus, Role, User, WebDevice, WebDeviceDetail } from '@kit-pulse/contracts';
+import { siteFormat, siteLocalNow, type FaceStatus, type Role, type User, type WebDevice, type WebDeviceDetail } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
 import { FaceEnroll } from './FaceEnroll';
@@ -20,7 +20,7 @@ type Day = { weekday: number; startTime: string; endTime: string; graceMinutes: 
 const roles: Record<Role, string> = { ADMIN: 'Administration', HR: 'Ressources humaines', COORDINATOR: 'Coordination', MEMBER: 'Équipe' };
 const weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
-const when = (v: string | null) => v ? new Date(v).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : 'Jamais';
+const when = (v: string | null) => v ? siteFormat(v, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Jamais';
 const suggestLocal = (name: string) => name.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/\s+/).map((p) => p.replace(/[^a-z0-9-]/g, '')).filter(Boolean).join('.');
 function temporaryPassword() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', limit = 256 - 256 % alphabet.length;
@@ -236,7 +236,7 @@ function Devices() {
 
 /* ---------------- Jours fériés ---------------- */
 function Holidays() {
-  const c = useTheme(), now = new Date().getFullYear(), years = [String(now), String(now + 1)];
+  const c = useTheme(), now = siteLocalNow().getFullYear(), years = [String(now), String(now + 1)];
   const [year, setYear] = useState(years[0]!), [items, setItems] = useState<Holiday[] | null>(null);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [adding, setAdding] = useState(false), [busy, setBusy] = useState(false);
   const [date, setDate] = useState(''), [label, setLabel] = useState('');

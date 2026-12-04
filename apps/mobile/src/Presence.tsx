@@ -2,7 +2,7 @@
 // Équipe (RH, admin, coordination) ou mes présences. Filtres par statut et par personne.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import type { AttendanceDay, DirectoryEntry } from '@kit-pulse/contracts';
+import { siteLocalNow, type AttendanceDay, type DirectoryEntry } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
 import { Avatar, Chips, Empty, ErrorText, ListItem, Loading, Pill, Screen, useTheme, type Tone } from './ui';
@@ -29,8 +29,8 @@ function TeamPresence({ team = true }: { team?: boolean }) {
   // Plus de défilement sans fin : on regarde un jour (toute l'équipe) ou une personne (ses journées).
   const [view, setView] = useState<'day' | 'person'>('day'), [person, setPerson] = useState<number | null>(null);
   // Période : un jour, une semaine (du lundi) ou un mois. `picked` est le début de la période choisie.
-  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day'), [picked, setPicked] = useState(() => isoDay(new Date()));
-  const now = new Date(), to = isoDay(now);
+  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day'), [picked, setPicked] = useState(() => isoDay(siteLocalNow()));
+  const now = siteLocalNow(), to = isoDay(now);
   const monday = (d: Date) => shiftDate(d, -((d.getDay() + 6) % 7));
   const strip = period === 'day' ? Array.from({ length: PAGE * pages }, (_, i) => isoDay(shiftDate(now, -i)))
     : period === 'week' ? Array.from({ length: 8 * pages }, (_, i) => isoDay(shiftDate(monday(now), -7 * i)))
@@ -128,9 +128,9 @@ function TeamPresence({ team = true }: { team?: boolean }) {
 const DAY_COLOR: Partial<Record<AttendanceDay['status'], string>> = { PRESENT: '#5a3fd1', LATE: '#a25f07', ABSENT: '#c0392f', LEAVE: '#b5a3ee' };
 export function MyPresence() {
   const c = useTheme();
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const [month, setMonth] = useState(() => { const d = siteLocalNow(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [days, setDays] = useState<AttendanceDay[] | null>(null), [error, setError] = useState(''), [focus, setFocus] = useState<string | null>(null);
-  const today = isoDay(new Date()), first = isoDay(month), last = isoDay(new Date(month.getFullYear(), month.getMonth() + 1, 0));
+  const today = isoDay(siteLocalNow()), first = isoDay(month), last = isoDay(new Date(month.getFullYear(), month.getMonth() + 1, 0));
   const to = last > today ? today : last, isCurrent = last >= today;
   const load = useCallback(async () => { try { setDays(await api<AttendanceDay[]>('GET', `/attendance/me?from=${first}&to=${to}`)); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); } }, [first, to]);
   useEffect(() => { setDays(null); setFocus(null); void load(); }, [load]);

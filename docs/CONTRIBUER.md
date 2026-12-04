@@ -92,6 +92,7 @@ L’app mobile, les congés, les notifications et le visage ont été ajoutés a
 - **Toute écriture sensible appelle `audit(...)`** (qui, quoi, quand).
 - **Les notifications passent par `notify(...)`** (`apps/api/src/core/notify.ts`) : elles apparaissent dans la cloche et partent en push sur les téléphones.
 - **Les dates** : stockage en UTC, jour de travail (`work_date`) en heure locale de Bujumbura, affichage en 24 h (`08:00`, `17:00`). Durées affichées « 30 min », « 1 h 05 ».
+- **L’heure vient du serveur, jamais de l’appareil.** Dans le web et l’app, n’utilisez pas `new Date()`, `Date.now()`, `getHours()` ni `toLocaleTimeString()` pour l’heure courante ou pour afficher un instant : passez par `packages/contracts/src/clock.ts` (`serverNow()`, `siteDay()`, `siteTime()`, `siteFormat()`, `siteInstant()` pour convertir une heure saisie en instant, `siteLocalNow()` pour les calendriers). Un PC en retard d’une heure ou réglé sur un autre fuseau afficherait sinon de fausses heures.
 - **L’interface** : composants partagés de `apps/web/src/ui` (web) et `apps/mobile/src/ui.tsx` (mobile) ; pas de composant copié dans une page. Thème clair, couleurs KiT Hub (violet `#5a3fd1` en accent, cyan rare, beaucoup de blanc).
 - **Textes visibles en français**, clairs, sans jargon technique. Un message d’erreur dit quoi faire.
 - **Pas de reformatage** ni de renommage hors du ticket.

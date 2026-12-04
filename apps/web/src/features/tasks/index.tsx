@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { Availability, Task, TaskPriority, TaskStatus } from '@kit-pulse/contracts';
+import { siteFormat, serverNow, siteDay, siteParts, type Availability, type Task, type TaskPriority, type TaskStatus } from '@kit-pulse/contracts';
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -7,7 +7,7 @@ import { Button, Card, Empty, Field, TimeField, Loading, Modal, Notice, Page, Se
 import { canAssignTasks, canSubmitAssignment, isVisibleTask, statusForProgress } from './model.ts';
 import { apiErrorMessage, isDevelopmentNotImplemented } from '../team/feedback.ts';
 
-const today = () => new Date().toLocaleDateString('en-CA');
+const today = () => siteDay();
 const MOCK_USERS: Availability[] = [
   { userId: 4, fullName: 'Demo — Aline Exemple', status: 'FREE', note: null, until: null },
   { userId: 5, fullName: 'Demo — Benoît Exemple', status: 'MEETING', note: null, until: null },
@@ -41,8 +41,8 @@ function TasksPage() {
 
   useEffect(() => {
     let active = true;
-    const from = `${new Date().getFullYear()}-01-01`;
-    const to = `${new Date().getFullYear()}-12-31`;
+    const from = `${siteParts().year}-01-01`;
+    const to = `${siteParts().year}-12-31`;
     setLoading(true);
     api<Task[]>('GET', `/tasks/me?from=${from}&to=${to}`).then((data) => { if (active) setTasks(data); })
       .catch((e: unknown) => { if (active) setError(apiErrorMessage(e)); }).finally(() => { if (active) setLoading(false); });
@@ -51,7 +51,7 @@ function TasksPage() {
   }, []);
 
   useAutoRefresh(() => {
-    const y = new Date().getFullYear();
+    const y = siteParts().year;
     api<Task[]>('GET', `/tasks/me?from=${y}-01-01&to=${y}-12-31`).then(setTasks).catch(() => {});
     api<Availability[]>('GET', '/availability', { mock: MOCK_USERS }).then((data) => { if (data !== MOCK_USERS) setPeople(data); }).catch(() => {});
   });
@@ -95,7 +95,7 @@ function TasksPage() {
   const done = listed.filter((t) => t.status === "DONE").length;
   const overdue = listed.filter((t) => t.workDate < today() && t.status !== "DONE" && t.status !== "CANCELLED").length;
   const ordered = [...listed].sort((a, b) => Number(a.status === "DONE") - Number(b.status === "DONE") || PRIO_RANK[a.priority] - PRIO_RANK[b.priority]);
-  return <Page title="Mes tâches" meta={new Date().toLocaleDateString("fr", { weekday: "long", day: "numeric", month: "long" })} actions={<Button icon="plus" onClick={() => setShowCreate(true)}>Nouvelle tâche</Button>}>
+  return <Page title="Mes tâches" meta={siteFormat(serverNow(), { weekday: "long", day: "numeric", month: "long" })} actions={<Button icon="plus" onClick={() => setShowCreate(true)}>Nouvelle tâche</Button>}>
     {demo && <Notice tone="warn">Données et actions de démonstration : les changements locaux ne sont pas enregistrés sur le serveur</Notice>}
     {error && <Notice tone="danger">{error}</Notice>}{notice && <Notice tone="ok">{notice}</Notice>}
     <section className="card day-goal">

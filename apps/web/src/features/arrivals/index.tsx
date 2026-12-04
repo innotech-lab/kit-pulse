@@ -1,12 +1,12 @@
 // PRES-006 : arrivees avec photo a valider par les RH. La photo est gardee 7 jours.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ArrivalReview, ArrivalSignals } from '@kit-pulse/contracts';
+import { siteTime, type ArrivalReview, type ArrivalSignals } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
 import { Avatar, Button, Card, Empty, Loading, Modal, Notice, Page, Tag, TextArea, useAutoRefresh, useConfirm, type Tone } from '../../ui/components.tsx';
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
+const hhmm = (iso: string) => siteTime(iso);
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' });
 type SignalState = { signals: ArrivalSignals } | { error: true };
 const isAgent = (s: ArrivalSignals) => s.device.verdict === null && s.face.verdict === null && s.geo.verdict === null && s.privateMode === null;

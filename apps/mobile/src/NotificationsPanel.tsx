@@ -3,18 +3,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import type { Notification, NotificationList } from '@kit-pulse/contracts';
+import { serverNow, siteDay, siteFormat, siteTime, type Notification, type NotificationList } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
 import { FEEDBACK_MS, FeedbackIcon } from './feedback';
 import { Loading, Touch, useTheme } from './ui';
 
 const when = (iso: string) => {
-  const d = new Date(iso), now = new Date(), min = Math.round((now.getTime() - d.getTime()) / 60000);
+  // Heure du serveur et heure de Bujumbura, jamais celles du téléphone.
+  const min = Math.round((serverNow().getTime() - new Date(iso).getTime()) / 60000);
   if (min < 1) return 'À l’instant';
   if (min < 60) return `Il y a ${min} min`;
-  if (d.toDateString() === now.toDateString()) return `Aujourd’hui · ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
-  return d.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  if (siteDay(iso) === siteDay()) return `Aujourd’hui · ${siteTime(iso)}`;
+  return siteFormat(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
 export function NotificationsPanel({ visible, onClose, onNavigate, onUnread }: { visible: boolean; onClose: () => void; onNavigate: (link: string) => void; onUnread: (n: number) => void }) {

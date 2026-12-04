@@ -1,7 +1,7 @@
 // Conges : chacun ecrit sa lettre de demande ; les RH et l'administration accordent (dates ajustables) ou refusent.
 // Un conge accorde est connu du systeme : ses jours sont « En conge », ni absence ni retard.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { Leave, LeaveKind } from '@kit-pulse/contracts';
+import { siteDay, type Leave, type LeaveKind } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -17,7 +17,7 @@ const SUBJECT: Record<LeaveKind, string> = {
   ANNUAL: 'Demande de congé annuel', SICK: 'Demande de congé maladie', MATERNITY: 'Demande de congé de maternité', PATERNITY: 'Demande de congé de paternité',
   FAMILY: 'Demande de congé de circonstance', UNPAID: 'Demande de congé sans solde', OTHER: 'Demande de congé',
 };
-const localToday = () => new Date().toLocaleDateString('en-CA');
+const localToday = () => siteDay();
 const fr = (d: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', opts);
 const period = (a: string, b: string) => (a === b ? `le ${fr(a)}` : `du ${fr(a, { day: 'numeric', month: 'long' })} au ${fr(b)}`);
 const calendarDays = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86_400_000) + 1;

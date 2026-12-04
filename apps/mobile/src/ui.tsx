@@ -1,5 +1,6 @@
 // Design system mobile KIT-Pulse (thème clair uniquement). Couleurs du logo KiT Hub : violet (Hub) en principal,
 // cyan (l'arc) en repère « maintenant » et en second ton, noir du « KiT » pour le texte. Grandes cartes arrondies.
+import { siteLocalNow } from '@kit-pulse/contracts';
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { FEEDBACK_MS, FeedbackIcon, LetterBurst, Spinner, type Feedback } from './feedback';
 import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
@@ -206,8 +207,8 @@ export function Avatar({ name, size = 44, onDark = false, solid = false }: { nam
 
 /** Horloge 24 h : grands chiffres noirs, deux-points cyan qui battent la seconde, secondes en petit. */
 export function Clock({ size = 64, showDate = true, color, align = 'center' }: { size?: number; showDate?: boolean; color?: string; align?: 'center' | 'flex-start' }) {
-  const c = useTheme(), [now, setNow] = useState(() => new Date()), blink = useSharedValue(1);
-  useEffect(() => { const t = setInterval(() => { setNow(new Date()); blink.value = 1; blink.value = withDelay(450, withTiming(0.25, { duration: 250, reduceMotion: ReduceMotion.System })); }, 1000); return () => clearInterval(t); }, [blink]);
+  const c = useTheme(), [now, setNow] = useState(() => siteLocalNow()), blink = useSharedValue(1);
+  useEffect(() => { const t = setInterval(() => { setNow(siteLocalNow()); blink.value = 1; blink.value = withDelay(450, withTiming(0.25, { duration: 250, reduceMotion: ReduceMotion.System })); }, 1000); return () => clearInterval(t); }, [blink]);
   const colon = useAnimatedStyle(() => ({ opacity: blink.value }));
   const two = (n: number) => String(n).padStart(2, '0');
   const digits = { color: color ?? c.text, fontSize: size, fontWeight: '800' as const, textShadowColor: color ? 'transparent' : 'rgba(90,63,209,0.25)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 18, letterSpacing: -size * 0.04, fontVariant: ['tabular-nums' as const], lineHeight: size * 1.08 };
@@ -244,8 +245,8 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 const fmtLeft = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 /** Barre de la journée : début et fin de l'horaire, partie écoulée en violet, point cyan « maintenant ». */
 export function DayBar({ start, end }: { start: string; end: string }) {
-  const c = useTheme(), [now, setNow] = useState(() => new Date()), [width, setWidth] = useState(0);
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
+  const c = useTheme(), [now, setNow] = useState(() => siteLocalNow()), [width, setWidth] = useState(0);
+  useEffect(() => { const t = setInterval(() => setNow(siteLocalNow()), 30_000); return () => clearInterval(t); }, []);
   const s = toMin(start), e = toMin(end), n = now.getHours() * 60 + now.getMinutes();
   const ratio = Math.max(0, Math.min(1, (n - s) / Math.max(1, e - s)));
   const fill = useSharedValue(0);

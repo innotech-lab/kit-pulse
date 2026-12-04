@@ -7,7 +7,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
-import { FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type MyFaceStatus, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User, lateness, lateLabel } from '@kit-pulse/contracts';
+import { siteLocalNow, siteParts, siteDay, serverNow, FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type MyFaceStatus, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User, lateness, lateLabel } from '@kit-pulse/contracts';
 import { api } from './api';
 import { proveDevice } from './device';
 import { ArrivalCamera } from './ArrivalCamera';
@@ -33,7 +33,7 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
 export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => void; onJustify?: (kind: 'LATE', date: string) => void }) {
   const c = useTheme(), insets = useSafeAreaInsets();
   const [today, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
-  const [clock, setClock] = useState(() => new Date()), [refreshing, setRefreshing] = useState(false);
+  const [clock, setClock] = useState(() => serverNow()), [refreshing, setRefreshing] = useState(false);
   const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; endTime: string; graceMinutes?: number }[]>([]);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const [capturing, setCapturing] = useState(false), [images, setImages] = useState<string[]>([]), [result, setResult] = useState<FaceCheckResult | null>(null);
@@ -43,13 +43,13 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
   useEffect(() => { api<MyFaceStatus>('GET', '/users/me/face').then(setFace).catch(() => {}); }, []);
   async function refresh() {
     try {
-      const now = new Date(), wd = now.getDay() || 7, from = isoDay(shiftDate(now, 1 - wd)), to = isoDay(shiftDate(now, 5 - wd));
+      const now = siteLocalNow(), wd = now.getDay() || 7, from = isoDay(shiftDate(now, 1 - wd)), to = isoDay(shiftDate(now, 5 - wd));
       const [t, days, hours] = await Promise.all([api<Today>('GET', '/presence/me/today'), api<AttendanceDay[]>('GET', `/attendance/me?from=${from}&to=${to}`), api<{ weekday: number; startTime: string; endTime: string }[]>('GET', '/attendance/schedule')]);
       setToday(t); setWeek(days); setSchedule(hours); setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
   }
   useEffect(() => { void refresh(); }, []);
-  useEffect(() => { const timer = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => { const timer = setInterval(() => setClock(serverNow()), 1000); return () => clearInterval(timer); }, []);
   const valid = today?.punches.filter((p) => p.reviewStatus !== 'REJECTED') ?? [];
   const hasArrival = valid.some((p) => p.type === 'IN');
   const isReturn = today?.next === 'IN' && hasArrival;
@@ -91,9 +91,9 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Capture impossible'); } finally { await Promise.allSettled(temporaryFiles.map((uri) => FileSystem.deleteAsync(uri, { idempotent: true }))); setBusy(false); }
   }
-  const hours = schedule.find((s) => s.weekday === (clock.getDay() || 7));
-  const todayKey = isoDay(clock);
-  const todayDay = week.find((d) => d.workDate === isoDay(clock));
+  const hours = schedule.find((s) => s.weekday === siteParts(clock).weekday);
+  const todayKey = siteDay(clock);
+  const todayDay = week.find((d) => d.workDate === siteDay(clock));
   const late = lateness({ now: clock, schedule, day: todayDay, firstIn: valid.find((p) => p.type === 'IN')?.at ?? null });
   const firstIn = valid.find((p) => p.type === 'IN'), lastOut = [...valid].reverse().find((p) => p.type === 'OUT');
   const workedToday = firstIn ? Math.max(0, Math.round(((today?.next === 'OUT' ? clock.getTime() : lastOut ? new Date(lastOut.at).getTime() : clock.getTime()) - new Date(firstIn.at).getTime()) / 60000)) : 0;
@@ -124,7 +124,7 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
       <View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '700' }}>{face.request?.status === 'REJECTED' ? 'Refaites l’enregistrement de votre visage' : 'Enregistrez votre visage'}</Text><Text style={{ color: c.muted, fontSize: 12 }}>Vos arrivées seront reconnues automatiquement</Text></View>
       <Icon name="chevron-right" size={20} color={c.muted} />
     </Pressable></ListItem>}
-    {late && <ListItem index={1}><Pressable accessibilityRole={late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify ? 'button' : undefined} disabled={!(late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify)} onPress={() => onJustify?.('LATE', today?.workDate ?? isoDay(clock))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: late.kind === 'arrived' && late.justified ? c.okSoft : c.warnSoft, borderRadius: 20, padding: 14 }}>
+    {late && <ListItem index={1}><Pressable accessibilityRole={late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify ? 'button' : undefined} disabled={!(late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify)} onPress={() => onJustify?.('LATE', today?.workDate ?? siteDay(clock))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: late.kind === 'arrived' && late.justified ? c.okSoft : c.warnSoft, borderRadius: 20, padding: 14 }}>
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="clock" size={19} color={late.kind === 'arrived' && late.justified ? c.ok : c.warn} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: late.kind === 'arrived' && late.justified ? c.ok : c.warn, fontWeight: '800', fontSize: 15 }}>{late.kind === 'running' ? `Vous êtes en retard de ${lateLabel(late.minutes)}` : `Arrivé avec ${lateLabel(late.minutes)} de retard`}</Text>

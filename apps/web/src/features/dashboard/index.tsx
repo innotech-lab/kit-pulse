@@ -1,6 +1,6 @@
 // Francis. Tableau de bord equipe (WEB-DASH-001) et vue d'une personne (WEB-DASH-002).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AttendanceDay, PersonReport } from '@kit-pulse/contracts';
+import { siteLocalNow, siteDay, serverNow, siteTime, type AttendanceDay, type PersonReport } from '@kit-pulse/contracts';
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -9,10 +9,11 @@ import { Avatar, Button, Card, IconButton, Modal, DayLine, Empty, Loading, Notic
 type Period = 'day' | 'week' | 'month' | 'recap';
 interface PresentNow { userId: number; fullName: string; present: boolean; firstIn: string | null; lastPunchAt: string | null }
 
-const iso = (d: Date) => d.toLocaleDateString('en-CA');
+/** Jour (AAAA-MM-JJ) des champs locaux d'une date de calendrier. */
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** La periode affichee est celle qui contient la date d'ancrage ; elle ne depasse jamais aujourd'hui. */
 function range(p: Period, anchor: string) {
-  const a = new Date(`${anchor}T12:00:00`), today = iso(new Date());
+  const a = new Date(`${anchor}T12:00:00`), today = siteDay();
   const cap = (d: string) => (d > today ? today : d);
   if (p === 'day') return { from: anchor, to: anchor };
   if (p === 'week') { const mon = new Date(a); mon.setDate(a.getDate() - ((a.getDay() + 6) % 7)); const sun = new Date(mon); sun.setDate(mon.getDate() + 6); return { from: iso(mon), to: cap(iso(sun)) }; }
@@ -21,7 +22,7 @@ function range(p: Period, anchor: string) {
 const monthLabel = (d: string) => { const l = new Date(`${d}T12:00:00`).toLocaleDateString('fr', { month: 'long', year: 'numeric' }); return l.charAt(0).toUpperCase() + l.slice(1); };
 const fmtMinutes = formatDuration;
 const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr', { weekday: 'short', day: 'numeric' }).replace('.', '');
-const hhmm = (s: string) => new Date(s).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
+const hhmm = (s: string) => siteTime(s);
 const pctOf = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const overtime = formatDuration;
 
@@ -93,7 +94,7 @@ function MonthlyRecap({ count, onOpenMonth }: { count: number; onOpenMonth: (fir
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true; setRows(null); setError('');
-    const t = new Date();
+    const t = siteLocalNow();
     const months = Array.from({ length: count }, (_, i) => iso(new Date(t.getFullYear(), t.getMonth() - i, 1)));
     Promise.all(months.map((m) => { const { from, to } = range('month', m); return api<PersonReport[]>('GET', `/reports/team?from=${from}&to=${to}`).then((reports) => ({ month: m, reports })); }))
       .then((res) => { if (live) setRows(res); }).catch((e: Error) => { if (live) setError(e.message); });
@@ -140,8 +141,8 @@ function MonthlyRecap({ count, onOpenMonth }: { count: number; onOpenMonth: (fir
 function DashboardPage() {
   const { user } = useSession();
   const [period, setPeriod] = useState<Period>('day');
-  const [day, setDay] = useState(() => iso(new Date()));
-  const lastToday = useRef(iso(new Date()));
+  const [day, setDay] = useState(() => siteDay());
+  const lastToday = useRef(siteDay());
   const [updated, setUpdated] = useState<Date | null>(null);
   const [detail, setDetail] = useState<'present' | 'late' | 'absent' | null>(null);
   const [reports, setReports] = useState<PersonReport[] | null>(null);
@@ -163,20 +164,20 @@ function DashboardPage() {
     if (shownKey.current !== key) { shownKey.current = key; setReports(null); setDays(null); }
     setError('');
     const refresh = () => {
-      api<PersonReport[]>('GET', `/reports/team?from=${from}&to=${to}`).then((r) => { if (live) { setReports(r); setUpdated(new Date()); } }).catch((e: Error) => { if (live) setError(e.message); });
+      api<PersonReport[]>('GET', `/reports/team?from=${from}&to=${to}`).then((r) => { if (live) { setReports(r); setUpdated(serverNow()); } }).catch((e: Error) => { if (live) setError(e.message); });
       if (canSeeDays) api<AttendanceDay[]>('GET', `/attendance?from=${from}&to=${to}`).then((d) => { if (live) setDays(d); }).catch((e: Error) => { if (live) setError(e.message); });
       else setDays([]);
     };
     refresh();
-    const timer = window.setInterval(() => { if (period === 'day' && day === iso(new Date())) refresh(); }, 60_000);
+    const timer = window.setInterval(() => { if (period === 'day' && day === siteDay()) refresh(); }, 60_000);
     return () => { live = false; window.clearInterval(timer); };
   }, [period, day, canSeeDays, tick]);
   useEffect(() => {
     let live = true;
     const refresh = () => {
-      const today = iso(new Date());
+      const today = siteDay();
       if (today !== lastToday.current) { const previous = lastToday.current; lastToday.current = today; setDay((value) => value === previous ? today : value); }
-      api<PresentNow[]>('GET', '/presence/today').then((value) => { if (live) { setNow(value); setUpdated(new Date()); } }).catch((e: Error) => { if (live) setError(e.message); });
+      api<PresentNow[]>('GET', '/presence/today').then((value) => { if (live) { setNow(value); setUpdated(serverNow()); } }).catch((e: Error) => { if (live) setError(e.message); });
     };
     refresh();
     const timer = window.setInterval(refresh, 60_000);
@@ -191,7 +192,7 @@ function DashboardPage() {
   const { from, to } = range(period, day);
   const names = new Map(reports?.map((r) => [r.userId, r.fullName]) ?? []);
   const detailDays = (days ?? []).filter((d) => detail === 'late' ? d.status === 'LATE' : d.status === 'ABSENT' && !d.justified).sort((a, b) => b.workDate.localeCompare(a.workDate));
-  const todayIso = iso(new Date());
+  const todayIso = siteDay();
   const move = (offset: number) => {
     const d = new Date(`${day}T12:00:00`);
     if (period === 'month') { d.setDate(1); d.setMonth(d.getMonth() + offset); } else d.setDate(d.getDate() + offset * (period === 'week' ? 7 : 1));

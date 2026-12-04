@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
-import { LeaveRequestInput, type Leave, type LeaveKind, type User } from '@kit-pulse/contracts';
+import { siteLocalNow, LeaveRequestInput, type Leave, type LeaveKind, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { ask, FEEDBACK_MS } from './feedback';
 import { hasPlaceholder, letterTemplate } from './letters';
@@ -18,7 +18,7 @@ export function Leaves({ user }: { user: User }) {
   // Mêmes onglets que le web : À traiter, En cours et à venir, Historique, Mes demandes.
   const [tab, setTab] = useState<'todo' | 'current' | 'history' | 'mine'>(manager ? 'todo' : 'mine');
   const team = tab !== 'mine';
-  const [kind, setKind] = useState<LeaveKind>('ANNUAL'), [startDate, setStartDate] = useState(isoDay(new Date())), [endDate, setEndDate] = useState(isoDay(new Date()));
+  const [kind, setKind] = useState<LeaveKind>('ANNUAL'), [startDate, setStartDate] = useState(isoDay(siteLocalNow())), [endDate, setEndDate] = useState(isoDay(siteLocalNow()));
   const [subject, setSubject] = useState('Demande de congé annuel'), [letter, setLetter] = useState('');
   const [notes, setNotes] = useState<Record<number, string>>({}), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   async function load() { try { const [m, a] = await Promise.all([api<Leave[]>('GET', '/leaves/me'), manager ? api<Leave[]>('GET', '/leaves') : Promise.resolve(null)]); setMine(m); setAll(a); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); } }
@@ -42,7 +42,7 @@ export function Leaves({ user }: { user: User }) {
   const longDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   const period = (l: Leave) => l.startDate === l.endDate ? `le ${longDay(l.startDate)}` : `du ${longDay(l.startDate)} au ${longDay(l.endDate)}`;
   const tone = (s: Leave['status']) => s === 'PENDING' ? 'warn' as const : s === 'APPROVED' ? 'ok' as const : s === 'REJECTED' ? 'danger' as const : 'neutral' as const;
-  const today = isoDay(new Date());
+  const today = isoDay(siteLocalNow());
   const granted = (l: Leave) => ({ from: l.grantedStart ?? l.startDate, to: l.grantedEnd ?? l.endDate });
   const others = (all ?? []).filter((l) => l.userId !== user.id);
   const pendingList = others.filter((l) => l.status === 'PENDING');

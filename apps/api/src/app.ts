@@ -21,6 +21,8 @@ export async function createApp(ctx: Ctx) {
   app.use('/api/presence/punch', express.json({ limit: '450kb' }));
   app.use('/api/users', express.json({ limit: '2mb' }));
   app.use('/api', express.json({ limit: '100kb' }));
+  // Heure du serveur dans chaque reponse : le web et l'app l'affichent a la place de l'horloge de l'appareil.
+  app.use('/api', (_req, res, next) => { res.set('X-Server-Time', String(ctx.now().getTime())); next(); });
   // Protection CSRF : cookie SameSite=Strict + en-tete impossible a poser depuis un formulaire tiers.
   app.use('/api', (req, _res, next) => {
     if (!['GET', 'HEAD'].includes(req.method) && req.get('x-kitpulse') !== '1') throw new HttpError(403, 'CSRF', 'En-tete X-KitPulse manquant.');

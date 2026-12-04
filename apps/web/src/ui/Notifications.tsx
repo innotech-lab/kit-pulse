@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Notification } from '@kit-pulse/contracts';
+import { serverNow, siteFormat, type Notification } from '@kit-pulse/contracts';
 import { api } from '../core/api.ts';
 import { Button, Empty, Icon, Loading, Modal, Notice, useConfirm } from './components.tsx';
 import { NOTIFICATION_ICONS } from './NotificationPeek.tsx';
@@ -7,11 +7,11 @@ import { openNotification, useNotifications } from './notificationsStore.tsx';
 
 const icons = NOTIFICATION_ICONS;
 function relative(iso: string) {
-  const elapsed = Math.max(0, Date.now() - new Date(iso).getTime());
+  const elapsed = Math.max(0, serverNow().getTime() - new Date(iso).getTime());
   if (elapsed < 60_000) return "À l’instant";
   if (elapsed < 3_600_000) return `Il y a ${Math.floor(elapsed / 60_000)} min`;
   if (elapsed < 86_400_000) return `Il y a ${Math.floor(elapsed / 3_600_000)} h`;
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return siteFormat(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 export function Notifications({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {

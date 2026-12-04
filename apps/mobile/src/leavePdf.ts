@@ -1,6 +1,6 @@
 // Export PDF d'une demande de congé : même document que le web (apps/web/src/features/leaves/pdf.ts),
 // généré sur le téléphone avec expo-print puis partagé (enregistrer, WhatsApp, e-mail…).
-import type { Leave, LeaveKind } from '@kit-pulse/contracts';
+import { siteDay, type Leave, type LeaveKind } from '@kit-pulse/contracts';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -116,7 +116,7 @@ export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): str
     ${decision}
     <div class="visas"><div>Visa des Ressources humaines</div><div>Visa de la Direction</div></div>
   </section>
-  <footer><span><b>KiT Hub</b> · Knowledge and Impact Trade · Digital Innovation Hub · Bujumbura</span><span>Édité par ${esc(printedBy)} le ${fr(new Date().toISOString())} · KIT-Pulse</span></footer>
+  <footer><span><b>KiT Hub</b> · Knowledge and Impact Trade · Digital Innovation Hub · Bujumbura</span><span>Édité par ${esc(printedBy)} le ${fr(siteDay())} · KIT-Pulse</span></footer>
 </main>
 </body></html>`;
 }

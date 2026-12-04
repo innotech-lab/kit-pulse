@@ -2,6 +2,7 @@
 // Ecran de connexion : a gauche l'horloge de pointage du KiT Hub (heure, etat de la journee, frise reelle),
 // a droite le formulaire. Les horaires et la tolerance viennent de la base.
 import { useEffect, useState, type FormEvent } from 'react';
+import { siteFormat, siteParts } from '@kit-pulse/contracts';
 import { Button, Clock, Field, Icon, useSecondClock } from '../ui/components.tsx';
 import { api } from './api.ts';
 import { useSession } from './session.tsx';
@@ -22,7 +23,7 @@ function useSchedule(): ScheduleDay[] {
 /** Ou en est la journee, en une phrase. */
 function dayState(now: Date, today: ScheduleDay | undefined): { tone: 'calm' | 'go' | 'grace' | 'done'; text: string } {
   if (!today) return { tone: 'calm', text: 'Jour non travaillé' };
-  const m = now.getHours() * 60 + now.getMinutes(), start = toMin(today.startTime), end = toMin(today.endTime), limit = start + today.graceMinutes;
+  const p = siteParts(now), m = p.hours * 60 + p.minutes, start = toMin(today.startTime), end = toMin(today.endTime), limit = start + today.graceMinutes;
   if (m < start) return { tone: 'calm', text: `La journée commence à ${today.startTime} · à l’heure jusqu’à ${hm(limit)}` };
   if (m <= limit) return { tone: 'grace', text: `Arrivée à l’heure jusqu’à ${hm(limit)} · encore ${span(limit - m)}` };
   if (m < end) return { tone: 'go', text: `Journée en cours · fin à ${today.endTime}, dans ${span(end - m)}` };
@@ -38,10 +39,11 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const now = useSecondClock();
   const schedule = useSchedule();
-  const today = schedule.find((d) => d.weekday === (now.getDay() || 7));
+  const parts = siteParts(now);
+  const today = schedule.find((d) => d.weekday === parts.weekday);
   const ref = today ?? schedule[0]!;
   const start = toMin(ref.startTime), end = toMin(ref.endTime), limit = start + ref.graceMinutes;
-  const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const nowMin = parts.hours * 60 + parts.minutes + parts.seconds / 60;
   const state = dayState(now, today);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -60,7 +62,7 @@ export function Login() {
         </header>
 
         <div className="auth-clock">
-          <p className="auth-date">{now.toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p className="auth-date">{siteFormat(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           <Clock now={now} className="auth-clock-face" />
           <p className={`auth-state is-${state.tone}`}>{state.text}</p>
         </div>

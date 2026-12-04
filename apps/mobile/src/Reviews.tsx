@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
-import type { ArrivalReview, ArrivalSignals, Justification, User, WebDevice } from '@kit-pulse/contracts';
+import { siteLocalNow, type ArrivalReview, type ArrivalSignals, type Justification, type User, type WebDevice } from '@kit-pulse/contracts';
 import { api, apiBase } from './api';
 import { confirmAction } from './Lists';
 import { ask, FEEDBACK_MS } from './feedback';
@@ -89,7 +89,7 @@ export function Justifications({ user, initialTeam = false, prefill }: { user: U
   const [played, setPlayed] = useState<{ id: number; ok: boolean } | null>(null);
   /** Décision prise dans la fiche : la fiche se ferme aussitôt, l'animation se joue sur le bouton de la carte. */
   async function decideFromSheet(j: Justification, status: 'ACCEPTED' | 'REJECTED') { const after = await review(j, status); if (!after) return; setOpen(null); setPlayed({ id: j.id, ok: status === 'ACCEPTED' }); setTimeout(() => { setPlayed(null); after(); }, FEEDBACK_MS); }
-  const [date, setDate] = useState(isoDay(new Date())), [kind, setKind] = useState<'LATE' | 'ABSENCE'>('LATE'), [reason, setReason] = useState('');
+  const [date, setDate] = useState(isoDay(siteLocalNow())), [kind, setKind] = useState<'LATE' | 'ABSENCE'>('LATE'), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [filter, setFilter] = useState<'PENDING' | 'DONE'>('PENDING');
   useEffect(() => { if (prefill) { setTeam(false); setKind(prefill.kind); setDate(prefill.date); setReason(''); setError(''); setAsking(true); } }, [prefill?.key]);
   async function load() { try { setItems(await api<Justification[]>('GET', team ? '/justifications' : '/justifications/me')); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); } }

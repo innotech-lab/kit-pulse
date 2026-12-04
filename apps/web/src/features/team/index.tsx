@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { Availability, AvailabilityStatus } from '@kit-pulse/contracts';
+import { siteTime, type Availability, type AvailabilityStatus } from '@kit-pulse/contracts';
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -69,7 +69,7 @@ function TeamPage() {
           <ul className="team-grid">{visible.map((r) => <li key={r.userId} className={r.userId === user?.id ? "is-me" : undefined}>
             <Avatar name={r.fullName} />
             <div className="team-text"><strong>{r.fullName}{r.userId === user?.id && <span className="muted"> · moi</span>}</strong><StatusIcon status={r.status} />
-              {r.note && <p>{r.note}</p>}{r.until && <small>Jusqu’à {new Date(r.until).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" })}</small>}</div>
+              {r.note && <p>{r.note}</p>}{r.until && <small>Jusqu’à {siteTime(r.until)}</small>}</div>
           </li>)}</ul>}
       </Card>
       <Card title="Mon statut" meta={mine ? LABELS[mine.status] : undefined}>

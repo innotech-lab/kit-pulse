@@ -2,7 +2,7 @@
 // Mêmes fonctions que le web : créer, modifier, supprimer un événement ; RH/admin/coordination voient l'agenda d'une personne.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import type { AgendaEvent, AgendaTask, DirectoryEntry, EventKind, User } from '@kit-pulse/contracts';
+import { siteDay, siteInstant, siteLocalNow, siteMinutes, type AgendaEvent, type AgendaTask, type DirectoryEntry, type EventKind, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { ask } from './feedback';
 import { Icon } from './icons';
@@ -19,13 +19,13 @@ type Form = { title: string; kind: EventKind; date: string; start: string; end: 
 export function Agenda({ user }: { user: User }) {
   const c = useTheme();
   const canSeeTeam = user.role === 'ADMIN' || user.role === 'HR' || user.role === 'COORDINATOR', teamOnly = user.role === 'ADMIN';
-  const [selected, setSelected] = useState(() => isoDay(new Date()));
+  const [selected, setSelected] = useState(() => siteDay());
   const [person, setPerson] = useState(''), [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [events, setEvents] = useState<AgendaEvent[] | null>(null), [tasks, setTasks] = useState<AgendaTask[]>([]);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const [form, setForm] = useState<Form | null>(null), [editing, setEditing] = useState<AgendaEvent | null>(null);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
+  const [now, setNow] = useState(() => siteLocalNow());
+  useEffect(() => { const t = setInterval(() => setNow(siteLocalNow()), 30_000); return () => clearInterval(t); }, []);
 
   const monday = mondayOf(new Date(`${selected}T12:00:00`));
   const days = Array.from({ length: 14 }, (_, i) => isoDay(shiftDate(monday, i)));
@@ -41,10 +41,10 @@ export function Agenda({ user }: { user: User }) {
   useEffect(() => { setEvents(null); void load(); }, [load]);
   useEffect(() => { if (canSeeTeam) api<DirectoryEntry[]>('GET', '/users/directory').then((d) => { setDirectory(d); if (teamOnly) setPerson((p) => p || String(d.find((x) => x.id !== user.id)?.id ?? '')); }).catch(() => {}); }, [canSeeTeam, teamOnly, user.id]);
 
-  const busyDays = useMemo(() => new Set([...(events ?? []).map((e) => isoDay(new Date(e.startsAt))), ...tasks.filter((t) => t.startTime).flatMap((t) => days.filter((d) => t.workDate <= d && d <= t.until))]), [events, tasks, from]);
+  const busyDays = useMemo(() => new Set([...(events ?? []).map((e) => siteDay(e.startsAt)), ...tasks.filter((t) => t.startTime).flatMap((t) => days.filter((d) => t.workDate <= d && d <= t.until))]), [events, tasks, from]);
   const dayTasks = tasks.filter((t) => !t.startTime && t.workDate <= selected && selected <= t.until);
   const items: Item[] = useMemo(() => [
-    ...(events ?? []).filter((e) => isoDay(new Date(e.startsAt)) === selected).map((e) => { const s = new Date(e.startsAt), en = new Date(e.endsAt); return { id: `e${e.id}`, title: e.title, start: s.getHours() * 60 + s.getMinutes(), end: en.getHours() * 60 + en.getMinutes(), sub: e.location, tag: KIND[e.kind], event: e }; }),
+    ...(events ?? []).filter((e) => siteDay(e.startsAt) === selected).map((e) => { return { id: `e${e.id}`, title: e.title, start: Math.floor(siteMinutes(e.startsAt)), end: Math.floor(siteMinutes(e.endsAt)), sub: e.location, tag: KIND[e.kind], event: e }; }),
     ...tasks.filter((t) => t.startTime && t.endTime && t.workDate <= selected && selected <= t.until).map((t) => ({ id: `t${t.id}`, title: t.title, start: toMin(t.startTime!), end: toMin(t.endTime!), sub: `${t.progress} %`, tag: 'Tâche', task: t })),
   ].sort((a, b) => a.start - b.start), [events, tasks, selected]);
   const today = isoDay(now), nowMin = now.getHours() * 60 + now.getMinutes();
@@ -52,11 +52,12 @@ export function Agenda({ user }: { user: User }) {
   const monthLabel = new Date(`${selected}T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
   function openNew() { setEditing(null); setError(''); setForm({ title: '', kind: 'MEETING', date: selected, start: '09:00', end: '10:00', location: '' }); }
-  function openEvent(e: AgendaEvent) { const s = new Date(e.startsAt), en = new Date(e.endsAt); setEditing(e); setError(''); setForm({ title: e.title, kind: e.kind, date: isoDay(s), start: time(e.startsAt), end: time(e.endsAt), location: e.location ?? '' }); void en; }
+  function openEvent(e: AgendaEvent) { setEditing(e); setError(''); setForm({ title: e.title, kind: e.kind, date: siteDay(e.startsAt), start: time(e.startsAt), end: time(e.endsAt), location: e.location ?? '' }); }
   async function save() {
     if (!form) return false;
     if (!hhmm.test(form.start) || !hhmm.test(form.end) || !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) { setError('Date ou heures invalides (AAAA-MM-JJ, HH:MM).'); return false; }
-    const starts = new Date(`${form.date}T${form.start}:00`), ends = new Date(`${form.date}T${form.end}:00`);
+    // Heure de Bujumbura saisie → instant exact, quel que soit le fuseau du téléphone.
+    const starts = siteInstant(form.date, form.start), ends = siteInstant(form.date, form.end);
     if (!(ends > starts)) { setError('L’heure de fin doit suivre l’heure de début.'); return false; }
     setBusy(true); setError('');
     const body = { title: form.title.trim(), kind: form.kind, startsAt: starts.toISOString(), endsAt: ends.toISOString(), location: form.location.trim() || null, taskId: editing?.taskId ?? null, ...(!editing && person ? { userId: Number(person) } : {}) };

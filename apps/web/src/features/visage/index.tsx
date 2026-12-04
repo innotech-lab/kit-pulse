@@ -1,14 +1,14 @@
 // Mon visage : état de mon enregistrement, lettre de consentement, enregistrement autonome (validé ensuite par
 // les RH ou l'administration) et retrait du consentement.
 import { useCallback, useEffect, useState } from 'react';
-import type { MyFaceStatus } from '@kit-pulse/contracts';
+import { siteFormat, type MyFaceStatus } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
 import { Button, Card, Loading, Modal, Notice, Page, Tag, useConfirm } from '../../ui/components.tsx';
 import { ConsentLetter, FaceEnrollment } from '../admin/FaceEnrollment.tsx';
 
-const fr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const fr = (iso: string) => siteFormat(iso, { day: 'numeric', month: 'long', year: 'numeric' });
 
 function MyFacePage() {
   const { user } = useSession();

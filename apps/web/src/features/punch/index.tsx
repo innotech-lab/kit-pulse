@@ -1,6 +1,6 @@
 // Alain. Pointage (WEB-PUNCH-001/002) : une seule action proposee, la suivante ; frise de la journee ; semaine en cours.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { lateness, lateLabel, type AttendanceDay, type FaceCheckResult, type Punch, type PunchType } from '@kit-pulse/contracts';
+import { addSiteDays, lateness, lateLabel, serverNow, siteDay, siteFormat, siteMonday, siteTime, type AttendanceDay, type FaceCheckResult, type Punch, type PunchType } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import { defaultDeviceLabel, proveDevice } from '../../core/device.ts';
 import { useHeadPose, type HeadPose } from '../../ui/headPose.ts';
@@ -94,14 +94,11 @@ function FaceResultBanner({ result }: { result: FaceCheckResult }) {
   </div>;
 }
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
+const hhmm = (iso: string) => siteTime(iso);
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr', { weekday: 'long', day: 'numeric' });
 function weekBounds() {
-  const d = new Date(); const wd = d.getDay() || 7;
-  const mon = new Date(d); mon.setDate(d.getDate() - wd + 1);
-  const fri = new Date(mon); fri.setDate(mon.getDate() + 4);
-  const f = (x: Date) => x.toLocaleDateString('en-CA');
-  return { from: f(mon), to: f(fri) };
+  const mon = siteMonday(siteDay());
+  return { from: mon, to: addSiteDays(mon, 4) };
 }
 const DAY_TAG: Record<AttendanceDay['status'], { tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'accent'; label: string }> = {
   PRESENT: { tone: 'ok', label: 'Présent' }, LATE: { tone: 'warn', label: 'En retard' }, ABSENT: { tone: 'danger', label: 'Absent' },
@@ -109,8 +106,9 @@ const DAY_TAG: Record<AttendanceDay['status'], { tone: 'ok' | 'warn' | 'danger' 
 };
 
 function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { let t = 0; const tick = () => { setNow(new Date()); t = window.setTimeout(tick, 1000 - (Date.now() % 1000)); }; t = window.setTimeout(tick, 1000 - (Date.now() % 1000)); return () => window.clearTimeout(t); }, []);
+  // Heure du serveur (jamais l'horloge du PC), rafraîchie à chaque seconde pile.
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => { let t = 0; const wait = () => 1000 - (serverNow().getTime() % 1000); const tick = () => { setNow(serverNow()); t = window.setTimeout(tick, wait()); }; t = window.setTimeout(tick, wait()); return () => window.clearTimeout(t); }, []);
   return now;
 }
 
@@ -150,7 +148,7 @@ function PunchPage() {
   }
   async function go(type: PunchType) {
     if (type === 'OUT') {
-      const since = firstIn ? Math.round((Date.now() - new Date(firstIn).getTime()) / 60_000) : null;
+      const since = firstIn ? Math.round((serverNow().getTime() - new Date(firstIn).getTime()) / 60_000) : null;
       const recent = since !== null && since < 30;
       if (!(await confirm({ title: 'Pointer votre départ maintenant ?', message: recent ? `Attention : vous avez pointé votre arrivée il y a ${formatDuration(since)}.` : 'Votre journée sera marquée comme terminée à cette heure.', confirmLabel: 'Pointer mon départ', danger: recent }))) return;
       void send('OUT'); return;
@@ -218,7 +216,7 @@ function PunchPage() {
   const stepIndex = step ? STEPS.findIndex((s) => s.key === step) : -1;
 
   return (
-    <Page title="Pointage" meta={now.toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}>
+    <Page title="Pointage" meta={siteFormat(now, { weekday: 'long', day: 'numeric', month: 'long' })}>
       <section className="card punch-hero">
         <div className="punch-top">
           <div>
@@ -262,7 +260,7 @@ function PunchPage() {
       </section>
 
       <Modal open={!!capture} size="md" dismissible={false} onClose={() => { if (capture?.phase !== 'sending' && capture?.phase !== 'analysing') { runRef.current = 0; setLive(null); setCapture(null); } }}
-        title="Pointer mon arrivée" meta={now.toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}
+        title="Pointer mon arrivée" meta={siteTime(now)}
         footer={capture?.phase === 'sent' ? <Button icon="check" onClick={() => setCapture(null)}>Fermer</Button> : capture?.phase === 'result' ? <>
           <Button variant="secondary" onClick={() => { runRef.current = 0; setCapture(null); }}>Annuler</Button>
           {capture.result?.verdict !== 'NO_TEMPLATE' && capture.result?.verdict !== 'UNAVAILABLE' && <Button variant="secondary" icon="refresh" onClick={() => setCapture({ phase: 'capture', photo: null, frames: [], result: null, run: Date.now() })}>Refaire</Button>}

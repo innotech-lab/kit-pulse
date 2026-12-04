@@ -1,7 +1,7 @@
 // Francis. Composants communs. Un besoin nouveau = demande a Francis, pas de copie locale.
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import type { AvailabilityStatus } from '@kit-pulse/contracts';
+import { serverNow, siteParts, siteTime, type AvailabilityStatus } from '@kit-pulse/contracts';
 
 /* ---------- Icones (trace lucide, 1.5 de trait, une seule taille par contexte) ---------- */
 const PATHS = {
@@ -130,13 +130,14 @@ export const Avatar = ({ name }: { name: string }) => <span className="avatar" a
 /* ---------- Signature : la frise de la journee ---------- */
 const DAY_START = 7 * 60, DAY_END = 18 * 60;
 const pct = (min: number) => `${Math.min(100, Math.max(0, ((min - DAY_START) / (DAY_END - DAY_START)) * 100))}%`;
-export const minutesOf = (iso: string) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
+/** Minutes depuis minuit, à l'heure de Bujumbura (jamais celle de l'appareil). */
+export const minutesOf = (iso: string) => { const p = siteParts(iso); return p.hours * 60 + p.minutes; };
 /** Mini-frise 07:00-18:00 : plage de travail, presence pointee, repere "maintenant". */
 export function DayLine({ firstIn, lastOut, late, now, early = 0, after = 0, work = [8 * 60, 17 * 60], label }: { firstIn: string | null; lastOut: string | null; late?: boolean; now?: boolean; early?: number; after?: number; work?: [number, number]; label?: string }) {
   const start = firstIn ? minutesOf(firstIn) : null;
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const nowMin = minutesOf(serverNow().toISOString());
   const end = lastOut ? minutesOf(lastOut) : start !== null && now ? nowMin : null;
-  return <div className="dayline" role="img" aria-label={label ?? (start === null ? 'Aucun pointage' : `Pointage de ${firstIn ? new Date(firstIn).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' }) : ''}${lastOut ? ` a ${new Date(lastOut).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}` : ''}`)}>
+  return <div className="dayline" role="img" aria-label={label ?? (start === null ? 'Aucun pointage' : `Pointage de ${firstIn ? siteTime(firstIn) : ''}${lastOut ? ` a ${siteTime(lastOut)}` : ''}`)}>
     <span className="dayline-work" style={{ left: pct(work[0]), right: `calc(100% - ${pct(work[1])})` }} />
     {start !== null && end !== null && <span className={`dayline-span${late ? ' is-late' : ''}${!lastOut ? ' is-open' : ''}`} style={{ left: pct(start), width: `calc(${pct(end)} - ${pct(start)})`, minWidth: 4 }} />}
     {start !== null && end !== null && early > 0 && start < work[0] && <span className="dayline-extra" style={{ left: pct(start), width: `calc(${pct(Math.min(end, work[0]))} - ${pct(start)})` }} />}
@@ -241,25 +242,27 @@ export function useAutoRefresh(refresh: () => unknown, ms = AUTO_REFRESH_MS, aut
 export function RefreshButton() {
   const [busy, setBusy] = useState(false);
   const [at, setAt] = useState<string | null>(null);
-  async function go() { setBusy(true); try { await refreshAll(); setAt(new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })); } finally { setBusy(false); } }
+  async function go() { setBusy(true); try { await refreshAll(); setAt(siteTime(serverNow())); } finally { setBusy(false); } }
   return <button type="button" className={`btn btn-secondary refresh-btn${busy ? ' is-busy' : ''}`} onClick={() => void go()} disabled={busy} title={at ? `Actualisé à ${at}` : 'Actualiser les données'}><Icon name="refresh" size={16} />{busy ? 'Actualisation…' : 'Actualiser'}</button>;
 }
 
 /** Horloge HH:MM avec les secondes plus discretes : la seconde qui avance montre que le systeme est vivant.
     Pas d'annonce aux lecteurs d'ecran a chaque seconde (aria-hidden sur les secondes). */
 export function Clock({ now, className }: { now: Date; className?: string }) {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return <time className={`clock-face ${className ?? ''}`} dateTime={now.toISOString()} aria-label={`Il est ${p(now.getHours())} heures ${p(now.getMinutes())}`}>
-    {p(now.getHours())}:{p(now.getMinutes())}<span className="clock-sec" aria-hidden="true">:{p(now.getSeconds())}</span>
+  // Heure de Bujumbura de l'instant donné (l'appelant passe l'heure du serveur : useSecondClock).
+  const p = (n: number) => String(n).padStart(2, '0'), t = siteParts(now);
+  return <time className={`clock-face ${className ?? ''}`} dateTime={now.toISOString()} aria-label={`Il est ${p(t.hours)} heures ${p(t.minutes)}`}>
+    {p(t.hours)}:{p(t.minutes)}<span className="clock-sec" aria-hidden="true">:{p(t.seconds)}</span>
   </time>;
 }
-/** Date courante, mise a jour a chaque seconde pile. */
+/** Heure du SERVEUR, mise a jour a chaque seconde pile (pas l'horloge du PC). */
 export function useSecondClock() {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     let timer = 0;
-    const tick = () => { setNow(new Date()); timer = window.setTimeout(tick, 1000 - (Date.now() % 1000)); };
-    timer = window.setTimeout(tick, 1000 - (Date.now() % 1000));
+    const wait = () => 1000 - (serverNow().getTime() % 1000);
+    const tick = () => { setNow(serverNow()); timer = window.setTimeout(tick, wait()); };
+    timer = window.setTimeout(tick, wait());
     return () => window.clearTimeout(timer);
   }, []);
   return now;

@@ -1,6 +1,6 @@
 // Export PDF du récap d'activité : même document que le web (apps/web/src/features/recap/pdf.ts),
 // généré sur le téléphone avec expo-print puis partagé.
-import type { ActivityReport, EventKind, TaskStatus } from '@kit-pulse/contracts';
+import { siteDay, siteTime, type ActivityReport, type EventKind, type TaskStatus } from '@kit-pulse/contracts';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -9,7 +9,7 @@ import { KITHUB_LOGO } from './logoData';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const fr = (d: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', o);
 const short = (d: string) => fr(d, { weekday: 'short', day: 'numeric', month: 'short' });
-const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const hm = (iso: string) => siteTime(iso);
 export const hours = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
 const STATUS: Record<TaskStatus, string> = { TODO: 'À faire', DOING: 'En cours', BLOCKED: 'Bloquée', DONE: 'Terminée', CANCELLED: 'Annulée' };
 const KIND: Record<EventKind, string> = { MEETING: 'Réunion', FIELD: 'Terrain', FOCUS: 'Travail concentré', OTHER: 'Autre' };
@@ -87,7 +87,7 @@ export function recapDocument(r: ActivityReport, label: string, logoUrl: string,
   <h2>Journal de progression <small>${r.notes.length} note${r.notes.length > 1 ? 's' : ''}</small></h2>${list(notes, 'Aucune note de progression.')}
   <h2>Agenda <small>${r.events.length} événement${r.events.length > 1 ? 's' : ''}</small></h2>${list(events, 'Aucun événement à l’agenda.')}
   <section class="sign"><div>Signature de ${esc(r.person.fullName)}</div><div>Visa des Ressources humaines</div></section>
-  <footer><span><b>KiT Hub</b> · Knowledge and Impact Trade · Bujumbura</span><span>Édité par ${esc(printedBy)} le ${fr(new Date().toISOString())} · KIT-Pulse</span></footer>
+  <footer><span><b>KiT Hub</b> · Knowledge and Impact Trade · Bujumbura</span><span>Édité par ${esc(printedBy)} le ${fr(siteDay())} · KIT-Pulse</span></footer>
 </main></body></html>`;
 }
 

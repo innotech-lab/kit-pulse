@@ -6,3 +6,4 @@ export * from './leaves.ts';
 export * from './activity.ts';
 export * from './faceConsent.ts';
 export * from './lateness.ts';
+export * from './clock.ts';

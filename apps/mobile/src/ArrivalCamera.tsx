@@ -8,7 +8,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse } from 'react-native-svg';
 import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { FaceCheckResult as FaceCheckSchema, type FaceCheckResult } from '@kit-pulse/contracts';
+import { serverNow, FaceCheckResult as FaceCheckSchema, type FaceCheckResult } from '@kit-pulse/contracts';
 import { api } from './api';
 import { FeedbackIcon, Spinner } from './feedback';
 import { FaceScanner, type ScanStep } from './FaceScanner';
@@ -87,7 +87,7 @@ export function ArrivalCamera({ visible, onClose, onSend, sendError = '' }: { vi
     const after = await onSend(images[0]!, images.slice(1));
     if (!after) return false;
     // Confirmation plein écran, puis retour à l'écran de pointage.
-    return () => { setDoneAt(time(new Date().toISOString())); setPhase('done'); setTimeout(() => { after(); }, 1600); };
+    return () => { setDoneAt(time(serverNow().toISOString())); setPhase('done'); setTimeout(() => { after(); }, 1600); };
   }
 
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: 226 * (1 - ring.value) }));

@@ -1,13 +1,13 @@
 // Visages à valider : enregistrements faits par les personnes elles-mêmes, à vérifier par les RH ou l'administration.
 // Les photos sont montrées une seule fois et supprimées après la décision. Invitation des personnes sans visage.
 import { useCallback, useEffect, useState } from 'react';
-import type { FaceRequest } from '@kit-pulse/contracts';
+import { siteFormat, type FaceRequest } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
 import { Avatar, Button, Card, Empty, Loading, Modal, Notice, Page, Tag, TextArea, useAutoRefresh, useConfirm } from '../../ui/components.tsx';
 
-const fr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const fr = (iso: string) => siteFormat(iso, { day: 'numeric', month: 'long', year: 'numeric' });
 
 function FaceReviewsPage() {
   const { user } = useSession();

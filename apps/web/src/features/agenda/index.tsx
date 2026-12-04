@@ -1,6 +1,6 @@
 // Alain. Agenda (WEB-AGD-001) : semaine sur un ecran, clic sur un creneau = creation pre-remplie, edition en superposition.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { AgendaEvent, AgendaTask, DirectoryEntry, EventKind, TaskStatus } from '@kit-pulse/contracts';
+import { siteDay, siteInstant, siteLocalNow, siteMinutes, siteTime, type AgendaEvent, type AgendaTask, type DirectoryEntry, type EventKind, type TaskStatus } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -22,14 +22,17 @@ const monday = (d: Date) => { const n = new Date(d.getFullYear(), d.getMonth(), 
 const shift = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const minOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 const hm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-const local = (iso: string) => { const d = new Date(iso); return { date: dateKey(d), time: hm(minOf(d)) }; };
+/** Jour et heure d'un instant, à Bujumbura (jamais le fuseau du PC). */
+const local = (iso: string) => ({ date: siteDay(iso), time: siteTime(iso) });
+const minAt = (iso: string) => Math.floor(siteMinutes(iso));
 
 interface Form { title: string; kind: EventKind; date: string; start: string; end: string; location: string }
 const fresh = (date: string, startMin: number): Form => ({ title: '', kind: 'MEETING', date, start: hm(startMin), end: hm(Math.min(END, startMin + 60)), location: '' });
 
 function useNowMinute() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
+  // Heure du serveur, à Bujumbura, en champs locaux pour les calculs de calendrier.
+  const [now, setNow] = useState(() => siteLocalNow());
+  useEffect(() => { const t = setInterval(() => setNow(siteLocalNow()), 60_000); return () => clearInterval(t); }, []);
   return now;
 }
 
@@ -39,7 +42,7 @@ function AgendaPage() {
   /** L'administration ne pointe pas et n'a pas d'agenda personnel : vue equipe uniquement. */
   const teamOnly = user?.role === 'ADMIN';
   const now = useNowMinute();
-  const [week, setWeek] = useState(() => monday(new Date()));
+  const [week, setWeek] = useState(() => monday(siteLocalNow()));
   const [person, setPerson] = useState('');
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [events, setEvents] = useState<AgendaEvent[] | null>(null);
@@ -74,7 +77,8 @@ function AgendaPage() {
 
   async function save(ev: FormEvent) {
     ev.preventDefault(); if (!form) return;
-    const starts = new Date(`${form.date}T${form.start}`), ends = new Date(`${form.date}T${form.end}`);
+    // Heure de Bujumbura saisie → instant exact, quel que soit le fuseau du PC.
+    const starts = siteInstant(form.date, form.start), ends = siteInstant(form.date, form.end);
     if (!(ends > starts)) { setError('L’heure de fin doit suivre l’heure de début'); return; }
     setSaving(true); setError('');
     const body = { title: form.title, kind: form.kind, startsAt: starts.toISOString(), endsAt: ends.toISOString(), location: form.location.trim() || null, taskId: editing?.taskId ?? null, ...(!editing && person ? { userId: Number(person) } : {}) };
@@ -99,7 +103,7 @@ function AgendaPage() {
     actions={<>
       <div className="week-nav">
         <IconButton icon="chevronLeft" label="Semaine précédente" onClick={() => setWeek(shift(week, -7))} />
-        <Button variant="secondary" size="sm" onClick={() => setWeek(monday(new Date()))}>Aujourd’hui</Button>
+        <Button variant="secondary" size="sm" onClick={() => setWeek(monday(siteLocalNow()))}>Aujourd’hui</Button>
         <IconButton icon="chevronRight" label="Semaine suivante" onClick={() => setWeek(shift(week, 7))} />
       </div>
       {canSeeTeam && <select className="compact-select" aria-label="Agenda de" value={person} onChange={(e) => setPerson(e.target.value)}>
@@ -130,7 +134,7 @@ function AgendaPage() {
         <div className="cal-hours">{hours.map((h) => <span key={h} style={{ top: `${((h - START) / SPAN) * 100}%` }}>{hm(h)}</span>)}</div>
         {days.map((d) => { const key = dateKey(d); const mine = (events ?? []).filter((e) => local(e.startsAt).date === key); return <div key={key} className={`cal-col${key === today ? ' is-today' : ''}`}>
           {Array.from({ length: SPAN / 30 }, (_, i) => START + i * 30).map((m) => <button key={m} type="button" className="cal-slot" aria-label={`Ajouter un événement le ${d.toLocaleDateString('fr', { weekday: 'long', day: 'numeric' })} à ${hm(m)}`} onClick={() => openSlot(key, m)}><span>{hm(m)}</span></button>)}
-          {mine.map((e) => { const s = Math.max(START, minOf(new Date(e.startsAt))); const en = Math.min(END, local(e.endsAt).date === key ? minOf(new Date(e.endsAt)) : END); if (en <= s) return null; const short = en - s < 45; return <button key={e.id} type="button" className={`cal-event kind-${e.kind.toLowerCase()}${short ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => openEvent(e)}>
+          {mine.map((e) => { const s = Math.max(START, minAt(e.startsAt)); const en = Math.min(END, local(e.endsAt).date === key ? minAt(e.endsAt) : END); if (en <= s) return null; const short = en - s < 45; return <button key={e.id} type="button" className={`cal-event kind-${e.kind.toLowerCase()}${short ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => openEvent(e)}>
             <strong>{e.title}</strong><span><b className="cal-kind">{KINDS[e.kind]}</b> <span className="mono">{hm(s)}–{hm(en)}</span>{e.location ? ` · ${e.location}` : ''}</span>
           </button>; })}
           {tasks.filter((t) => t.startTime && t.endTime && slotOnDay(t, key)).map((t) => { const s = Math.max(START, toMin(t.startTime!)); const en = Math.min(END, toMin(t.endTime!)); if (en <= s) return null; return <button key={`t${t.id}`} type="button" className={`cal-event kind-task is-${t.status.toLowerCase()}${en - s < 45 ? ' is-short' : ''}`} style={{ top: `${((s - START) / SPAN) * 100}%`, height: `${((en - s) / SPAN) * 100}%` }} onClick={() => setTask(t)}>

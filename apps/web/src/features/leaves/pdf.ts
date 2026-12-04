@@ -1,6 +1,6 @@
 // Export PDF d'une demande de conge (RH et administration) : document A4 aux couleurs du KiT Hub,
 // imprime par le navigateur (« Enregistrer au format PDF »). Le titre du document sert de nom de fichier.
-import type { Leave, LeaveKind } from '@kit-pulse/contracts';
+import { siteDay, type Leave, type LeaveKind } from '@kit-pulse/contracts';
 
 const KIND: Record<LeaveKind, string> = {
   ANNUAL: 'Congé annuel', SICK: 'Congé maladie', MATERNITY: 'Congé de maternité', PATERNITY: 'Congé de paternité',
@@ -112,7 +112,7 @@ export function leaveDocument(l: Leave, logoUrl: string, printedBy: string): str
     ${decision}
     <div class="visas"><div>Visa des Ressources humaines</div><div>Visa de la Direction</div></div>
   </section>
-  <footer><span><b>KiT Hub</b> · Knowledge and Impact Trade · Digital Innovation Hub · Bujumbura</span><span>Édité par ${esc(printedBy)} le ${fr(new Date().toISOString())} · KIT-Pulse</span></footer>
+  <footer><span><b>KiT Hub</b> · Knowledge and Impact Trade · Digital Innovation Hub · Bujumbura</span><span>Édité par ${esc(printedBy)} le ${fr(siteDay())} · KIT-Pulse</span></footer>
 </main>
 </body></html>`;
 }

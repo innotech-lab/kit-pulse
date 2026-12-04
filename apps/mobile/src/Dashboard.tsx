@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import type { AttendanceDay, PersonReport, User } from '@kit-pulse/contracts';
+import { siteLocalNow, type AttendanceDay, type PersonReport, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
 import { Avatar, Card, Empty, ErrorText, ListItem, Loading, Progress, Screen, Sheet, useTheme } from './ui';
@@ -25,14 +25,14 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }).replace('.', '');
 const letter = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'narrow' }).toUpperCase();
 function range(p: Period, anchor: string) {
-  const a = new Date(`${anchor}T12:00:00`), today = isoDay(new Date()), cap = (d: string) => (d > today ? today : d);
+  const a = new Date(`${anchor}T12:00:00`), today = isoDay(siteLocalNow()), cap = (d: string) => (d > today ? today : d);
   if (p === 'day') return { from: anchor, to: anchor };
   if (p === 'week') { const mon = new Date(a); mon.setDate(a.getDate() - ((a.getDay() + 6) % 7)); const sun = new Date(mon); sun.setDate(mon.getDate() + 6); return { from: isoDay(mon), to: cap(isoDay(sun)) }; }
   return { from: isoDay(new Date(a.getFullYear(), a.getMonth(), 1)), to: cap(isoDay(new Date(a.getFullYear(), a.getMonth() + 1, 0))) };
 }
 
 export function Dashboard({ user }: { user: User }) {
-  const c = useTheme(), canSeeDays = user.role === 'ADMIN' || user.role === 'HR', today = isoDay(new Date());
+  const c = useTheme(), canSeeDays = user.role === 'ADMIN' || user.role === 'HR', today = isoDay(siteLocalNow());
   const [period, setPeriod] = useState<Period>('day'), [day, setDay] = useState(today);
   const [reports, setReports] = useState<PersonReport[] | null>(null), [days, setDays] = useState<AttendanceDay[] | null>(null);
   const [now, setNow] = useState<PresentNow[] | null>(null), [pending, setPending] = useState<number | null>(null), [error, setError] = useState('');

@@ -2,7 +2,7 @@
 // (progression, statut, note, terminer) et création (pour soi, ou attribuée par RH, admin, coordination).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import type { DirectoryEntry, Task, TaskPriority, TaskStatus, User } from '@kit-pulse/contracts';
+import { siteLocalNow, type DirectoryEntry, type Task, type TaskPriority, type TaskStatus, type User } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
 import { Button, Card, Chips, Empty, ErrorText, Input, ListItem, Loading, Notice, Pill, Progress, Screen, Sheet, Touch, useTheme, type Tone } from './ui';
@@ -17,7 +17,7 @@ type Filter = 'all' | 'today' | 'doing' | 'late' | 'done';
 
 export function Tasks({ user }: { user: User }) {
   const c = useTheme(), canAssign = user.role === 'ADMIN' || user.role === 'HR' || user.role === 'COORDINATOR';
-  const today = isoDay(new Date()), year = new Date().getFullYear();
+  const today = isoDay(siteLocalNow()), year = siteLocalNow().getFullYear();
   const [tasks, setTasks] = useState<Task[] | null>(null), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('all'), [open, setOpen] = useState<Task | null>(null);
   const [draft, setDraft] = useState({ progress: 0, status: 'TODO' as TaskStatus, note: '' });

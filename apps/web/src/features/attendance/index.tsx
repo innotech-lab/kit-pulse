@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AttendanceDay, Justification, JustificationKind } from '@kit-pulse/contracts';
+import { siteDay, siteParts, siteTime, type AttendanceDay, type Justification, type JustificationKind } from '@kit-pulse/contracts';
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
@@ -18,7 +18,7 @@ function AttendancePage() {
   const [error, setError] = useState('');
   const [demo, setDemo] = useState(false);
   const [kind, setKind] = useState<JustificationKind>('LATE');
-  const [workDate, setWorkDate] = useState(new Date().toLocaleDateString('en-CA'));
+  const [workDate, setWorkDate] = useState(siteDay());
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -36,8 +36,8 @@ function AttendancePage() {
     };
     open(); addEventListener('hashchange', open); return () => removeEventListener('hashchange', open);
   }, []);
-  const from = `${new Date().getFullYear()}-01-01`;
-  const to = `${new Date().getFullYear()}-12-31`;
+  const from = `${siteParts().year}-01-01`;
+  const to = `${siteParts().year}-12-31`;
   const mockDays: AttendanceDay[] = [
     { userId: user?.id ?? -1, workDate: '2026-11-24', status: 'LATE', minutesLate: 11, firstIn: '2026-11-24T08:11:00.000Z', lastOut: '2026-11-24T17:00:00.000Z', missingOut: false, justificationStatus: 'ACCEPTED', justified: true, minutesEarly: 0, minutesAfter: 0, arrivalPending: false },
     { userId: user?.id ?? -1, workDate: '2026-11-25', status: 'PENDING', minutesLate: 0, firstIn: null, lastOut: null, missingOut: false, justificationStatus: null, justified: false, minutesEarly: 0, minutesAfter: 0, arrivalPending: false },
@@ -70,17 +70,17 @@ function AttendancePage() {
     } finally { setSaving(false); }
   }
 
-  const todayIso = new Date().toLocaleDateString("en-CA");
+  const todayIso = siteDay();
   const worked = days.filter((d) => d.status !== "OFF" && d.status !== "HOLIDAY" && d.workDate <= todayIso);
   const recent = [...worked].reverse();
   const toJustify = worked.filter((d) => (d.status === "LATE" || d.status === "ABSENT") && !d.justificationStatus);
   const overtimeMinutes = worked.reduce((total, d) => total + d.minutesEarly + d.minutesAfter, 0);
   const overtimeDays = worked.filter((d) => d.minutesEarly + d.minutesAfter > 0).length;
-  const hhmm = (v: string) => new Date(v).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" });
+  const hhmm = (v: string) => siteTime(v);
   const dayLabel = (v: string) => new Date(`${v}T12:00:00`).toLocaleDateString("fr", { weekday: "short", day: "numeric", month: "short" });
   function prefill(d: AttendanceDay) { setKind(d.status === "LATE" ? "LATE" : "ABSENCE"); setWorkDate(d.workDate); setShowForm(true); }
   const tone = (d: AttendanceDay) => d.status === "PRESENT" ? "ok" : d.status === "LATE" ? (d.justified ? "neutral" : "warn") : d.status === "ABSENT" ? (d.justified ? "neutral" : "danger") : "neutral";
-  return <Page title="Mes présences" meta={`${new Date().getFullYear()} · depuis mon arrivée`} actions={<Button icon="plus" onClick={() => setShowForm(true)}>Justifier un retard ou une absence</Button>}>
+  return <Page title="Mes présences" meta={`${siteParts().year} · depuis mon arrivée`} actions={<Button icon="plus" onClick={() => setShowForm(true)}>Justifier un retard ou une absence</Button>}>
     {demo && <Notice tone="warn">Données de démonstration : elles ne correspondent pas à votre présence réelle</Notice>}
     {error && <Notice tone="danger">Impossible de charger ou transmettre les informations : {error}</Notice>}
     {notice && <Notice tone="ok">{notice}</Notice>}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { WebDevice, WebDeviceDetail } from '@kit-pulse/contracts';
+import { siteFormat, type WebDevice, type WebDeviceDetail } from '@kit-pulse/contracts';
 import { api } from '../../core/api.ts';
 import { useNotifications } from '../../ui/notificationsStore.tsx';
 import { Button, Card, Empty, Loading, Modal, Notice, Tag, useAutoRefresh, useConfirm } from '../../ui/components.tsx';
 
 const label: Record<WebDevice['status'], string> = { PENDING: 'En attente', APPROVED: 'Approuvé', REVOKED: 'Révoqué' };
-const date = (value: string | null) => value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Jamais';
+const date = (value: string | null) => value ? siteFormat(value, { dateStyle: 'medium', timeStyle: 'short' }) : 'Jamais';
 
 export function WebDevices() {
   const [items, setItems] = useState<WebDevice[] | null>(null);
