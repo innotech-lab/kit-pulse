@@ -5,7 +5,7 @@ import { Avatar, Icon, IconButton, type IconName } from './components.tsx';
 import { Notifications } from './Notifications.tsx';
 import { NotificationPeek } from './NotificationPeek.tsx';
 import { NotificationsProvider, useNotifications } from './notificationsStore.tsx';
-import { InstallApp } from './InstallApp.tsx';
+import { InstallApp, InstallProposal } from './InstallApp.tsx';
 
 interface Props { user: User; items: { path: string; label: string }[]; active: string; onLogout: () => Promise<void>; children: ReactNode }
 const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave', recap: 'attendance' };
@@ -53,6 +53,7 @@ function Shell({ user, items, active, onLogout, children }: Props) {
       </aside>
       <main>{children}</main>
       <NotificationPeek onOpenAll={() => setPanel(true)} />
+      <InstallProposal />
     </div>
   );
 }

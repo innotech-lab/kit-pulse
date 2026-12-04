@@ -17,6 +17,8 @@ Ouvrez https://pulse.kit-hub.com dans votre navigateur, puis :
 - **Android** : dans Chrome ou Edge, utilisez « Installer l’app » dans le menu de KIT-Pulse lorsqu’il apparaît, ou le menu du navigateur puis **Installer l’application** ou **Ajouter à l’écran d’accueil**.
 - **PC** : dans Chrome ou Edge, utilisez « Installer l’app » dans le menu de KIT-Pulse lorsqu’il apparaît, ou l’icône d’installation dans la barre d’adresse.
 
+Après la connexion, si KIT-Pulse n’est pas encore installé sur cet appareil, une fenêtre vous le propose : **Installer** l’ajoute en un clic (sur iPhone, la fenêtre montre les deux gestes à faire). **Plus tard** ne vous le repropose pas avant 7 jours ; **Ne plus me proposer** l’arrête sur ce navigateur. Le bouton « Installer l’app » du menu reste toujours disponible.
+
 L’icône ouvre le site dans sa propre fenêtre. Le pointage et les autres données nécessitent une connexion au serveur. La PWA ne reçoit pas encore de notifications push ; celles-ci restent disponibles dans l’app Android. La cloche du site affiche les notifications pendant son utilisation.
 
 ## Installer l’app Android
