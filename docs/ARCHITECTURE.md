@@ -65,15 +65,17 @@ PostgreSQL ne deviendra utile que si plusieurs serveurs ou plusieurs sites écri
 
 ## Le pointage d’une arrivée
 
-Une arrivée rassemble plusieurs indices. **Rien ne bloque une personne** : tout ce qui est douteux est signalé, et **les RH valident chaque arrivée**.
+Une arrivée rassemble plusieurs indices. **On ne pointe que depuis le KiT Hub** (arrivée, départ et retour) : le lieu est la seule condition bloquante. Les autres indices douteux (appareil d’un collègue, visage non reconnu) sont signalés, et **les RH valident chaque arrivée**.
 
 1. **Défi** : le client demande un nonce à usage unique (`POST /presence/challenge`), ce qui empêche de rejouer une ancienne requête.
 2. **Appareil** : le navigateur ou le téléphone signe le défi avec une clé propre à l’appareil, non extractible. Le serveur reconnaît l’appareil de la personne, celui d’un collègue (nommé) ou un appareil inconnu.
-3. **Lieu** : position GPS et précision, comparées à celles du KiT Hub (rayon configurable par l’administration).
+3. **Lieu** : position GPS et précision, comparées à celles du KiT Hub (rayon configurable par l’administration). Le pointage est **refusé** hors de la zone, sans position, ou si la précision dépasse 150 m (`refuseOutsideSite` dans `presence/webPunch.ts`) ; le refus est inscrit au journal d’audit. Seule exception : tant que l’administration n’a pas réglé la position du KiT Hub, rien n’est bloqué.
 4. **Visage** : trois photos (de face, tête tournée, de face). Le serveur calcule l’empreinte, la compare à celle enregistrée (seuil `FACE_MATCH_DISTANCE`) et vérifie que la tête a bougé entre les images (contrôle du vivant, `FACE_LIVENESS_MIN_YAW`).
 5. **Validation RH** : la photo et les verdicts apparaissent dans « Arrivées à valider ». La photo est supprimée au bout de 7 jours.
 
-Le départ : appareil et lieu, sans photo. Après 21:00, une journée sans départ est close (personne n’apparaît « présent »).
+Le départ : appareil et lieu, sans photo, **sur place uniquement** (sinon on pourrait pointer son départ en rentrant chez soi et gagner des heures sup). Un départ oublié se corrige par les RH (correction manuelle motivée). Après 21:00, une journée sans départ est close (personne n’apparaît « présent »).
+
+**À venir** : dans l’app Android, détecter en arrière-plan la sortie du KiT Hub (géorepérage) pour enregistrer l’heure réelle de départ quand le pointage a été oublié. Demande l’autorisation de localisation « toujours », une nouvelle version de la lettre de consentement et un nouvel APK ; impossible sur le web, la PWA et l’iPhone.
 
 ## Le visage
 

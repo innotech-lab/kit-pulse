@@ -34,6 +34,8 @@ Sur l’app, la barre du bas donne accès aux pages principales ; le bouton du m
 
 - **Arrivée** : « Pointer mon arrivée ». Sur l’app, le scan du visage s’ouvre : suivez les consignes (de face, tournez légèrement la tête, de face), les photos se prennent toutes seules. Sur le web, la webcam fait de même. Votre appareil et votre position sont aussi vérifiés. Les RH valident ensuite l’arrivée.
 - **Départ** : « Pointer mon départ », après confirmation.
+- **Sur place uniquement** : arrivée, départ et retour se pointent au KiT Hub, localisation activée. Hors du KiT Hub, le pointage est refusé. **Départ oublié** : ne le pointez pas en chemin ou chez vous, demandez aux RH d’enregistrer votre heure réelle de départ.
+- **« Position introuvable » sur un PC Windows** : ouvrez Paramètres › Confidentialité et sécurité › Localisation, activez « Services de localisation » et « Autoriser les applications de bureau à accéder à votre position », puis rechargez la page. Le navigateur doit aussi avoir l’autorisation de localisation pour pulse.kit-hub.com (icône à gauche de l’adresse).
 - La frise montre votre journée ; la semaine en cours est en dessous.
 
 ### Retards

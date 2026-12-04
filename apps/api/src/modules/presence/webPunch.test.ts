@@ -53,25 +53,46 @@ test('V2-L2 : arrivee web en attente avec ses indices (appareil, lieu, visage), 
   assert.deepEqual([o.status, o.json.reviewStatus], [201, 'APPROVED']);
 });
 
-test('V2-L2 : hors zone et position refusee signales ; appareil d un collegue nomme et notifie', async (t) => {
+test('V2-L2 : appareil d un collegue nomme et notifie', async (t) => {
   const { api, punch } = await setup(); t.after(() => api.close());
   const daniel = await api.login('daniel'), stany = await api.login('stany'), rh = await api.login('rh');
   const danielPhone = browserKey();
   await api.call('POST', '/devices/web/register', { cookie: daniel, body: { publicKey: danielPhone.pub, label: 'Téléphone de Daniel', fingerprint: null } });
-  // Stany pointe avec le telephone de Daniel, a 2 km du KiT Hub.
-  const a = await punch(stany, 'IN', danielPhone, { lat: KITHUB.lat + 0.018, lng: KITHUB.lng, accuracy: 15 });
+  // Stany pointe au KiT Hub avec le telephone de Daniel.
+  const a = await punch(stany, 'IN', danielPhone, { ...KITHUB, accuracy: 15 });
+  assert.equal(a.status, 201);
   const sig = (await api.call('GET', `/presence/reviews/${a.json.id}/signals`, { cookie: rh })).json;
-  assert.deepEqual([sig.device.verdict, sig.device.otherUserName, sig.geo.verdict], ['OTHER', 'Daniel', 'OUTSIDE']);
+  assert.deepEqual([sig.device.verdict, sig.device.otherUserName, sig.geo.verdict], ['OTHER', 'Daniel', 'INSIDE']);
   const rhNotes = (await api.call('GET', '/notifications', { cookie: rh })).json.items as { kind: string; title: string }[];
   assert.ok(rhNotes.some((n) => n.kind === 'DEVICE_USED_BY_OTHER' && n.title.includes('Stany') && n.title.includes('Daniel')));
   const danielNotes = (await api.call('GET', '/notifications', { cookie: daniel })).json.items as { kind: string }[];
   assert.ok(danielNotes.some((n) => n.kind === 'DEVICE_USED_BY_OTHER'));
-  // Position refusee par le navigateur : signalee, pas bloquee.
-  const rhUser = await api.login('coordination');
-  const b = await punch(rhUser, 'IN', null, null);
-  assert.equal(b.status, 201);
-  const sigB = (await api.call('GET', `/presence/reviews/${b.json.id}/signals`, { cookie: rh })).json;
-  assert.deepEqual([sigB.device.verdict, sigB.geo.verdict], ['UNKNOWN', 'DENIED']);
+});
+
+test('On ne pointe que depuis le KiT Hub : hors zone, sans position ou position trop vague = refuse', async (t) => {
+  const { api, punch } = await setup(); t.after(() => api.close());
+  const daniel = await api.login('daniel'), coord = await api.login('coordination');
+  const key = browserKey();
+  // Arrivee a 2 km : refusee, rien n'est enregistre.
+  const far = await punch(daniel, 'IN', key, { lat: KITHUB.lat + 0.018, lng: KITHUB.lng, accuracy: 15 });
+  assert.equal(far.status, 403); assert.equal(far.json.error.code, 'OUT_OF_SITE');
+  assert.match(far.json.error.message, /2,0 km/);
+  // Position refusee par le navigateur ou le telephone : refuse.
+  const denied = await punch(coord, 'IN', null, null);
+  assert.equal(denied.status, 403); assert.equal(denied.json.error.code, 'GEO_REQUIRED');
+  // Position trop vague (PC localise « a 5 km pres ») : refuse meme si le cercle touche le KiT Hub.
+  const vague = await punch(daniel, 'IN', key, { lat: KITHUB.lat + 0.018, lng: KITHUB.lng, accuracy: 5000 });
+  assert.equal(vague.json.error.code, 'GEO_IMPRECISE');
+  assert.equal((await api.call('GET', '/presence/me/today', { cookie: daniel })).json.punches.length, 0);
+  // Arrivee sur place, puis depart en chemin vers la maison : depart refuse, la journee reste ouverte.
+  assert.equal((await punch(daniel, 'IN', key, { ...KITHUB, accuracy: 20 })).status, 201);
+  const home = await punch(daniel, 'OUT', key, { lat: KITHUB.lat + 0.03, lng: KITHUB.lng, accuracy: 10 });
+  assert.equal(home.status, 403); assert.equal(home.json.error.code, 'OUT_OF_SITE');
+  assert.match(home.json.error.message, /RH/);
+  assert.equal((await api.call('GET', '/presence/me/today', { cookie: daniel })).json.next, 'OUT');
+  // Le refus est trace dans le journal.
+  const refused = api.ctx.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'WEB_PUNCH_REFUSED_SITE'").get() as { n: number };
+  assert.equal(refused.n, 4);
 });
 
 test('Retour apres un depart : sans photo, valide d office, sans notification RH ; le retard reste celui de la premiere arrivee', async (t) => {

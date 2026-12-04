@@ -26,7 +26,8 @@ Règle : une règle métier nouvelle a son test ; un bug corrigé a le test qui 
 |---|---|
 | Connexion avec un mot de passe temporaire | Changement de mot de passe obligatoire avant toute autre page |
 | Arrivée au KiT Hub, appareil de la personne, visage enregistré | Arrivée envoyée, verdicts « reconnu », « dans le KiT Hub », à valider par les RH |
-| Arrivée hors du KiT Hub ou sur l’appareil d’un collègue | Arrivée acceptée mais signalée aux RH (lieu ou appareil nommé) |
+| Arrivée, départ ou retour hors du KiT Hub, sans position, ou position à ± plus de 150 m | Refusé avec un message clair (départ : « demandez aux RH ») ; rien n’est enregistré ; refus au journal d’audit |
+| Arrivée sur l’appareil d’un collègue | Acceptée mais signalée aux RH (appareil nommé), le collègue est notifié |
 | Deux clics rapides sur « Pointer » | Un seul pointage |
 | Arrivée après 08:10 (horaire 08:00, tolérance 10 min) | Carte « Arrivé avec … de retard » et bouton « Justifier » qui ouvre la justification pré-remplie |
 | Pas d’arrivée à 08:25 | Carte « Vous êtes en retard de 25 min » qui avance en direct |

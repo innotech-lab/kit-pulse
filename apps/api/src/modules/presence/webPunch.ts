@@ -8,11 +8,33 @@ import type { Ctx } from '../../core/context.ts';
 import { badRequest, conflict, HttpError } from '../../core/errors.ts';
 import { notify, notifyRoles } from '../../core/notify.ts';
 import { localParts } from '../../core/time.ts';
-import { checkGeo } from '../attendance/site.ts';
+import { checkGeo, siteLocation, type GeoCheck } from '../attendance/site.ts';
 import { checkDevice } from '../devices/webDevices.ts';
 import { checkFace } from '../../face/engine.ts';
 
 const MAX_PHOTO_BYTES = 300_000;
+/** Au-delà, la position est trop vague pour prouver qu'on est au KiT Hub (un PC localisé « à 5 km près » serait accepté partout). */
+export const MAX_GEO_ACCURACY_M = 150;
+
+/**
+ * On ne pointe QUE depuis le KiT Hub : arrivée, départ et retour. Sans cette règle, on pourrait pointer son départ en
+ * rentrant chez soi (à 20:00) et gagner des heures sup. Un oubli se corrige par les RH (correction manuelle motivée).
+ * Seule exception : la position du KiT Hub n'est pas encore réglée par l'administration (on ne bloque pas tout le monde).
+ */
+export function refuseOutsideSite(ctx: Ctx, type: PunchType, geo: GeoCheck): void {
+  const site = siteLocation(ctx);
+  if (site.lat === null || site.lng === null) return;
+  const action = type === 'OUT' ? 'votre départ' : 'votre arrivée';
+  const forgot = type === 'OUT' ? ' Départ oublié ? Demandez aux RH d’enregistrer votre heure réelle de départ.' : '';
+  if (geo.verdict === 'DENIED') throw new HttpError(403, 'GEO_REQUIRED', `Autorisez la localisation pour pointer ${action} : elle vérifie que vous êtes au KiT Hub.`);
+  // Cas le plus fréquent : PC Windows dont le service de localisation est coupé.
+  if (geo.verdict === 'UNAVAILABLE') throw new HttpError(403, 'GEO_REQUIRED', 'Position introuvable. Sur un PC Windows : Paramètres › Confidentialité et sécurité › Localisation, activez « Services de localisation » et « Autoriser les applications de bureau », puis rechargez la page. Sur un téléphone : activez la localisation (GPS) et réessayez.');
+  if (geo.accuracyM !== null && geo.accuracyM > MAX_GEO_ACCURACY_M) throw new HttpError(403, 'GEO_IMPRECISE', `Position trop imprécise (± ${geo.accuracyM} m). Activez le GPS ou le Wi-Fi, attendez quelques secondes et réessayez.`);
+  if (geo.verdict === 'OUTSIDE') {
+    const far = geo.distanceM === null ? '' : geo.distanceM < 1000 ? ` (à ${geo.distanceM} m)` : ` (à ${(geo.distanceM / 1000).toFixed(1).replace('.', ',')} km)`;
+    throw new HttpError(403, 'OUT_OF_SITE', `Vous n’êtes pas au KiT Hub${far} : on pointe ${action} sur place.${forgot}`);
+  }
+}
 export type FaceCheck = (ctx: Ctx, userId: number, photo: Buffer, liveness: Buffer[]) => Promise<{ verdict: FaceVerdict; score: number | null }>;
 /** Reconnaissance faciale (lot 3) ; remplacable dans les tests. */
 export let faceCheck: FaceCheck = checkFace;
@@ -43,6 +65,8 @@ export async function webPunch(ctx: Ctx, user: User, input: WebPunchInput, ip: s
   // 3. Indices : appareil, lieu, visage.
   const device = checkDevice(ctx, user.id, input.nonce, input.deviceKeyId, input.deviceSignature, input.fingerprint);
   const geo = checkGeo(ctx, input.geo, input.geoError);
+  try { refuseOutsideSite(ctx, type, geo); }
+  catch (e) { audit(ctx, user.id, 'WEB_PUNCH_REFUSED_SITE', 'punch', null, { type, geo: geo.verdict, distanceM: geo.distanceM, accuracyM: geo.accuracyM }); throw e; }
   const face = photo ? await faceCheck(ctx, user.id, photo, liveness) : { verdict: null, score: null };
   // 4. Enregistrement a l'heure du SERVEUR. Arrivee = en attente RH ; sortie = validee d'office.
   const punch = transaction(ctx.db, () => {
