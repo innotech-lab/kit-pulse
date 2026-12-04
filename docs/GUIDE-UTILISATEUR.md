@@ -9,6 +9,16 @@ KIT-Pulse s’utilise sur le web (https://pulse.kit-hub.com) ou avec l’app And
 3. **Mot de passe oublié** : demandez une réinitialisation à l’administration.
 4. Pour vous déconnecter : sur le web, le bouton en bas du menu ; sur l’app, « Mon compte » (icône de profil en haut à gauche).
 
+## Installer le site comme une app (PWA)
+
+Ouvrez https://pulse.kit-hub.com dans votre navigateur, puis :
+
+- **iPhone ou iPad** : dans Safari, touchez **Partager**, puis **Sur l’écran d’accueil** et confirmez avec **Ajouter**.
+- **Android** : dans Chrome ou Edge, utilisez « Installer l’app » dans le menu de KIT-Pulse lorsqu’il apparaît, ou le menu du navigateur puis **Installer l’application** ou **Ajouter à l’écran d’accueil**.
+- **PC** : dans Chrome ou Edge, utilisez « Installer l’app » dans le menu de KIT-Pulse lorsqu’il apparaît, ou l’icône d’installation dans la barre d’adresse.
+
+L’icône ouvre le site dans sa propre fenêtre. Le pointage et les autres données nécessitent une connexion au serveur. La PWA ne reçoit pas encore de notifications push ; celles-ci restent disponibles dans l’app Android. La cloche du site affiche les notifications pendant son utilisation.
+
 ## Installer l’app Android
 
 1. Ouvrez sur le téléphone le lien de l’APK partagé par l’administration (ou scannez son QR code).

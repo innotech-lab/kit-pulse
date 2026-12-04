@@ -18,6 +18,8 @@
 
 Un seul serveur sert l’API **et** le site web compilé (`apps/web/dist`). L’app mobile appelle la même API avec le même système de session.
 
+Le site peut aussi être installé comme PWA. Son service worker conserve seulement le HTML de l’interface, les fichiers publics hachés, les icônes et les modèles de détection ; les navigations consultent d’abord le réseau. Il ne met jamais en cache les requêtes `/api` : les données et les pointages nécessitent une connexion au serveur. Le cache est versionné ; augmenter sa version dans `apps/web/public/sw.js` lors d’un changement des modèles ou d’une autre ressource publique non hachée. La PWA ne reçoit pas de notifications push ; le push existant concerne l’app Android.
+
 ## Le dépôt
 
 | Dossier | Contenu |

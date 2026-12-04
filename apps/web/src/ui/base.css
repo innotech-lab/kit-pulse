@@ -32,6 +32,8 @@ small { font-size: var(--t-xs); color: var(--text-3); }
 .nav-count { margin-left: auto; font: 500 var(--t-xs)/1 var(--mono); color: var(--text-3); }
 .nav-link[aria-current] .nav-count { color: var(--accent-ink); }
 .me { margin-top: auto; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border-top: 1px solid var(--line); }
+.install-app { align-self: flex-start; margin-top: auto; }
+.install-app + .me { margin-top: 0; }
 .avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--n-100); color: var(--text-2); font: 600 var(--t-xs)/1 var(--font); }
 .me-text { min-width: 0; display: grid; }
 .me-text strong { font-weight: 500; font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -292,6 +294,7 @@ tbody tr:hover { background: var(--surface-2); }
   .sidebar nav > div { display: contents; }
   .sidebar .nav-group { display: contents; }
   .me { grid-column: 2; grid-row: 1; }
+  .install-app { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin-top: 0; }
   .page, .card, .stats, .split { min-width: 0; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-value { font-size: 22px; }
