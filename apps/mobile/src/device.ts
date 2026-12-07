@@ -39,6 +39,16 @@ export async function proveDevice(nonce: string, owner: string) {
   const model = Device.modelName || (Platform.OS === 'ios' ? 'iPhone' : 'Téléphone Android');
   const print = await fingerprint();
   const registration = await api<{ keyId: string; status: string; mine: boolean }>('POST', '/devices/web/register', { publicKey, label: `${model} (app) de ${owner}`.slice(0, 80), fingerprint: print });
+  // Gardé pour les pointages hors ligne (on ne peut pas réenregistrer l'appareil sans réseau).
+  await SecureStore.setItemAsync(KEY_ID, registration.keyId).catch(() => {});
   const signature = signNonce(key, nonce);
   return { deviceKeyId: registration.keyId, deviceSignature: fromByteArray(signature), fingerprint: print, privateMode: null };
+}
+
+const KEY_ID = 'kitpulse.device.keyid.v1';
+/** Signe un pointage hors ligne avec la clé de ce téléphone. null si le téléphone n'a jamais pointé en ligne. */
+export async function signOffline(payload: string): Promise<{ deviceKeyId: string; deviceSignature: string } | null> {
+  const keyId = await SecureStore.getItemAsync(KEY_ID).catch(() => null);
+  if (!keyId) return null;
+  return { deviceKeyId: keyId, deviceSignature: fromByteArray(signNonce(await privateKey(), payload)) };
 }

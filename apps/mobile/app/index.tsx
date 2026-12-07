@@ -22,6 +22,7 @@ import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { Avatar, Button, Card, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
 import { PermissionsGate } from '../src/Permissions';
+import { startOfflineSync } from '../src/offlineQueue';
 import { AppVersion } from '../src/UpdateBanner';
 
 type Page = 'plus' | 'pointage' | 'dashboard' | 'tasks' | 'agenda' | 'conges' | 'activity' | 'notifications' | 'arrivees' | 'reviews' | 'reviews_team' | 'attendance' | 'presences' | 'devices' | 'admin' | 'equipe' | 'visage' | 'faces';
@@ -66,6 +67,8 @@ function Home() {
   // Push du téléphone : jeton enregistré à la connexion, bannière touchée = page concernée.
   const nav = useRef<(link: string) => void>(() => {});
   useEffect(() => { if (!user || user.mustChangePassword) return; void registerPush(); return onPushOpened((link) => nav.current(link)); }, [user]);
+  // Pointages faits sans réseau : envoyés tout seuls au retour de la connexion.
+  useEffect(() => { if (!user || user.mustChangePassword) return; return startOfflineSync(); }, [user]);
   useEffect(() => { void refreshUnread(); const interval = setInterval(() => { if (AppState.currentState === 'active') void refreshUnread(); }, 20_000); const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void refreshUnread(); }); return () => { clearInterval(interval); sub.remove(); }; }, [refreshUnread]);
   if (!ready) return <SessionLoading />;
   if (!user) return <SignIn />;

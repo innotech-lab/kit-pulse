@@ -110,3 +110,45 @@ test('Retour apres un depart : sans photo, valide d office, sans notification RH
   const day = (await api.call('GET', '/attendance/me?from=2026-11-25&to=2026-11-25', { cookie: daniel })).json[0];
   assert.deepEqual([day.firstIn, day.arrivalPending], [first.json.at, true]);
 });
+
+test('Pointage hors ligne : signé par son téléphone, heure GPS, au KiT Hub, validé par les RH, reçu une seule fois', async (t) => {
+  const { offlinePunchPayload } = await import('@kit-pulse/contracts');
+  const { api } = await setup(); t.after(() => api.close());
+  const daniel = await api.login('daniel'), rh = await api.login('rh');
+  const key = browserKey();
+  const keyId = (await api.call('POST', '/devices/web/register', { cookie: daniel, body: { publicKey: key.pub, label: 'Téléphone de Daniel', fingerprint: null } })).json.keyId;
+  const offline = (type: 'IN' | 'OUT', id: string, deviceAt: string, gpsAt: string | null, geo: { lat: number; lng: number; accuracy: number } | null, signer = key, extra: Record<string, unknown> = {}) => {
+    const body = { offlineId: id, type, deviceAt, gpsAt, geo, geoError: geo ? null : 'UNAVAILABLE', deviceKeyId: keyId, photo: type === 'IN' ? PHOTO : null, livenessFrames: [], ...extra };
+    return api.call('POST', '/presence/offline-punch', { cookie: daniel, body: { ...body, deviceSignature: signer.sign(offlinePunchPayload(body)) } });
+  };
+  // Coupure le matin : arrivée à 08:05 (heure GPS), envoyée à 10:00 au retour du réseau. Horloge du téléphone en retard d'1 h.
+  api.setClock('2026-11-25T08:00:00.000Z');
+  const a = await offline('IN', 'offline-0001-aaaa-bbbb', '2026-11-25T05:05:00.000Z', '2026-11-25T06:05:00.000Z', { ...KITHUB, accuracy: 15 });
+  assert.equal(a.status, 201);
+  assert.equal(a.json.at, '2026-11-25T06:05:00.000Z', 'l’heure GPS est retenue, pas celle du téléphone');
+  assert.equal(a.json.reviewStatus, 'PENDING');
+  // Renvoyé (pas de réponse reçue) : le même pointage, pas de doublon.
+  const again = await offline('IN', 'offline-0001-aaaa-bbbb', '2026-11-25T05:05:00.000Z', '2026-11-25T06:05:00.000Z', { ...KITHUB, accuracy: 15 });
+  assert.equal(again.status, 200); assert.equal(again.json.id, a.json.id);
+  // Les RH le voient « hors ligne », avec les trois heures, et une notification qui signale l'écart d'horloge.
+  const review = (await api.call('GET', '/presence/reviews', { cookie: rh })).json.find((r: { punchId: number }) => r.punchId === a.json.id);
+  assert.deepEqual([review.offline, review.type, review.gpsAt, review.deviceAt, review.receivedAt], [true, 'IN', '2026-11-25T06:05:00.000Z', '2026-11-25T05:05:00.000Z', '2026-11-25T08:00:00.000Z']);
+  const notes = (await api.call('GET', '/notifications', { cookie: rh })).json.items as { title: string; body: string }[];
+  assert.ok(notes.some((n) => n.title.includes('hors ligne') && n.body.includes('60 min')));
+  // Départ hors ligne loin du KiT Hub : refusé comme en ligne.
+  api.setClock('2026-11-25T17:00:00.000Z');
+  const far = await offline('OUT', 'offline-0002-aaaa-bbbb', '2026-11-25T15:30:00.000Z', '2026-11-25T15:30:00.000Z', { lat: KITHUB.lat + 0.03, lng: KITHUB.lng, accuracy: 10 });
+  assert.equal(far.json.error.code, 'OUT_OF_SITE');
+  // Signature d'un autre appareil, ou contenu modifié après signature : refusé.
+  const forged = await offline('OUT', 'offline-0003-aaaa-bbbb', '2026-11-25T15:00:00.000Z', null, { ...KITHUB, accuracy: 10 }, browserKey());
+  assert.equal(forged.json.error.code, 'DEVICE_REQUIRED');
+  // Heure dans le futur ou trop vieille : refusée.
+  assert.equal((await offline('OUT', 'offline-0004-aaaa-bbbb', '2026-11-25T18:00:00.000Z', null, { ...KITHUB, accuracy: 10 })).json.error.code, 'OFFLINE_FUTURE');
+  assert.equal((await offline('OUT', 'offline-0005-aaaa-bbbb', '2026-11-21T15:00:00.000Z', null, { ...KITHUB, accuracy: 10 })).json.error.code, 'OFFLINE_TOO_OLD');
+  // Départ hors ligne au KiT Hub : accepté, à valider ; les RH peuvent le valider.
+  const out = await offline('OUT', 'offline-0006-aaaa-bbbb', '2026-11-25T15:10:00.000Z', '2026-11-25T15:10:00.000Z', { ...KITHUB, accuracy: 12 });
+  assert.equal(out.status, 201); assert.equal(out.json.reviewStatus, 'PENDING');
+  assert.equal((await api.call('POST', `/presence/reviews/${out.json.id}`, { cookie: rh, body: { status: 'APPROVED', note: null } })).status, 200);
+  // Un pointage hors ligne qui ne suit pas l'ordre de la journée : refusé.
+  assert.equal((await offline('OUT', 'offline-0007-aaaa-bbbb', '2026-11-25T15:20:00.000Z', null, { ...KITHUB, accuracy: 12 })).json.error.code, 'WRONG_ORDER');
+});

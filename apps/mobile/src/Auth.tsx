@@ -3,18 +3,36 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon as Feather, type IconName } from './icons';
 import { User as UserSchema, type User } from '@kit-pulse/contracts';
-import { api, login, onSessionExpired } from './api';
+import * as SecureStore from 'expo-secure-store';
+import { api, ApiError, login, onSessionExpired } from './api';
 import { unregisterPush } from './push';
 import { Button, Card, ErrorText, Input, Label, ListItem, Loading, Logo, Clock, Screen, useTheme } from './ui';
 
-type Session = { user: User | null; ready: boolean; login: (email: string, password: string) => Promise<void>; logout: () => Promise<void>; setUser: (user: User) => void };
+type Session = { user: User | null; ready: boolean; login: (email: string, password: string) => Promise<void>; logout: () => Promise<void>; setUser: (user: User | null) => void };
 const Context = createContext<Session | null>(null);
 export const useSession = () => { const session = useContext(Context); if (!session) throw new Error('Session indisponible'); return session; };
+// Dernier compte connu, gardé sur le téléphone : sans réseau au démarrage, l'app s'ouvre quand même sur ce compte
+// (pour pointer hors ligne). Le serveur reste juge : une session expirée (401) ramène à la connexion.
+const USER_KEY = 'kitpulse.user.v1';
+const remember = (u: User | null) => { void (u ? SecureStore.setItemAsync(USER_KEY, JSON.stringify(u)) : SecureStore.deleteItemAsync(USER_KEY)).catch(() => {}); };
+async function rememberedUser(): Promise<User | null> {
+  try { const raw = await SecureStore.getItemAsync(USER_KEY); return raw ? UserSchema.parse(JSON.parse(raw)) : null; } catch { return null; }
+}
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null), [ready, setReady] = useState(false);
+  const [user, setUserState] = useState<User | null>(null), [ready, setReady] = useState(false);
+  const setUser = (u: User | null) => { remember(u); setUserState(u); };
   useEffect(() => { onSessionExpired(() => setUser(null)); return () => onSessionExpired(undefined); }, []);
-  useEffect(() => { api<User>('GET', '/auth/me').then((value) => setUser(UserSchema.parse(value))).catch(() => setUser(null)).finally(() => setReady(true)); }, []);
-  return <Context.Provider value={{ user, ready, setUser, login: async (email, password) => setUser(UserSchema.parse(await login(email, password))), logout: async () => { await unregisterPush(); await api('POST', '/auth/logout'); setUser(null); } }}>{children}</Context.Provider>;
+  useEffect(() => {
+    api<User>('GET', '/auth/me').then((value) => setUser(UserSchema.parse(value)))
+      .catch(async (e) => {
+        // Pas de réseau (≠ session refusée) : on reprend le dernier compte connu.
+        if (e instanceof ApiError && e.status === 0) setUserState(await rememberedUser());
+        else setUser(null);
+      })
+      .finally(() => setReady(true));
+  }, []);
+  return <Context.Provider value={{ user, ready, setUser, login: async (email, password) => setUser(UserSchema.parse(await login(email, password))),
+    logout: async () => { remember(null); await unregisterPush(); try { await api('POST', '/auth/logout'); } finally { setUserState(null); } } }}>{children}</Context.Provider>;
 }
 
 export function SignIn() {

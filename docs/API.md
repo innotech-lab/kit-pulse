@@ -13,7 +13,7 @@
 - Les corps de requête et de réponse sont décrits par les schémas Zod de `packages/contracts/src/` (`schemas.ts`, `v2.ts`, `leaves.ts`, `activity.ts`, `faceConsent.ts`).
 - Santé du service : `GET /api/health` → `{ "ok": true }` (sans compte).
 
-## Routes (83)
+## Routes (84)
 
 ### auth
 
@@ -77,6 +77,7 @@
 | POST | `/api/presence/reviews/:id` | ADMIN, HR | PRES-006 | Valider ou refuser une arrivee |
 | POST | `/api/presence/web-punch` | Tout compte | V2-L2 | Pointer depuis le navigateur (appareil, lieu, photo, visage) |
 | POST | `/api/presence/face-check` | Tout compte | V2-L3 | Analyser son visage avant d envoyer (rien n est enregistre) |
+| POST | `/api/presence/offline-punch` | Tout compte | PRES-007 | Envoyer un pointage fait hors ligne (app), signe par l appareil, valide par les RH |
 | GET | `/api/presence/reviews/:id/signals` | ADMIN, HR | V2-L5 | Indices d une arrivee |
 
 ### devices

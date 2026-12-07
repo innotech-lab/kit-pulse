@@ -1,7 +1,7 @@
 // V2-L2 : pointage sans agent. Indices : appareil (lot 1), lieu, photo, visage (lot 3). La RH valide toujours l'arrivee.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { ArrivalSignals, FaceVerdict, Punch, PunchType, User, WebPunchInput } from '@kit-pulse/contracts';
+import { offlinePunchPayload, type ArrivalSignals, type FaceVerdict, type OfflinePunchInput, type Punch, type PunchType, type User, type WebPunchInput } from '@kit-pulse/contracts';
 import { ROOT, transaction } from '../../../../../db/lib.ts';
 import { audit } from '../../core/audit.ts';
 import type { Ctx } from '../../core/context.ts';
@@ -118,4 +118,72 @@ export function arrivalSignals(ctx: Ctx, punchId: number): ArrivalSignals | null
   const geo = { verdict: (p.geo_verdict as ArrivalSignals['geo']['verdict']) ?? null, distanceM: (p.geo_distance_m as number | null) ?? null, accuracyM: (p.geo_accuracy_m as number | null) ?? null };
   return { device, privateMode: p.private_mode === null || p.private_mode === undefined ? null : p.private_mode === 1, face, geo,
     highConfidence: device.verdict === 'OWN' && face.verdict === 'MATCH' && geo.verdict === 'INSIDE' && p.private_mode !== 1 };
+}
+
+/* ---------- PRES-007 : pointage fait hors ligne (app Android), reçu au retour de la connexion ---------- */
+/** Au-delà, un pointage hors ligne est trop ancien pour être cru : les RH le corrigent à la main. */
+export const OFFLINE_MAX_AGE_H = 72;
+/** Écart toléré entre l'horloge du téléphone et l'heure GPS avant de le signaler aux RH. */
+export const OFFLINE_CLOCK_SKEW_MIN = 10;
+
+export async function offlinePunch(ctx: Ctx, user: User, input: OfflinePunchInput, ip: string | null): Promise<{ punch: Punch; duplicate: boolean }> {
+  const now = ctx.now();
+  // 0. Déjà reçu (l'app renvoie tant qu'elle n'a pas eu de réponse) : on renvoie le même pointage.
+  const seen = ctx.db.prepare('SELECT * FROM punches WHERE offline_id = ?').get(input.offlineId) as Record<string, unknown> | undefined;
+  if (seen) {
+    if (seen.user_id !== user.id) throw conflict('OFFLINE_ID_TAKEN', 'Identifiant de pointage déjà utilisé.');
+    return { punch: offlineRowToPunch(seen), duplicate: true };
+  }
+  // 1. Signature de l'appareil : sans défi du serveur, seul le PROPRE téléphone de la personne est accepté.
+  const device = checkDevice(ctx, user.id, offlinePunchPayload(input), input.deviceKeyId, input.deviceSignature, null);
+  if (device.verdict !== 'OWN') {
+    audit(ctx, user.id, 'OFFLINE_PUNCH_REFUSED_DEVICE', 'punch', null, { type: input.type, device: device.verdict });
+    throw new HttpError(403, 'DEVICE_REQUIRED', 'Un pointage hors ligne doit venir de votre propre téléphone, déjà utilisé pour pointer en ligne.');
+  }
+  // 2. Lieu : même règle qu'en ligne (au KiT Hub, position précise).
+  const geo = checkGeo(ctx, input.geo, input.geoError);
+  try { refuseOutsideSite(ctx, input.type, geo); }
+  catch (e) { audit(ctx, user.id, 'WEB_PUNCH_REFUSED_SITE', 'punch', null, { type: input.type, offline: true, geo: geo.verdict, distanceM: geo.distanceM }); throw e; }
+  // 3. Heure : l'heure GPS (satellites) quand elle existe, sinon l'horloge du téléphone. Jamais dans le futur, jamais trop vieille.
+  const deviceAt = new Date(input.deviceAt), gpsAt = input.gpsAt ? new Date(input.gpsAt) : null;
+  const at = gpsAt ?? deviceAt;
+  if (at.getTime() > now.getTime() + 2 * 60_000) throw badRequest('OFFLINE_FUTURE', 'L’heure de ce pointage est dans le futur : vérifiez la date et l’heure du téléphone.');
+  if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_H * 3_600_000) throw badRequest('OFFLINE_TOO_OLD', 'Ce pointage hors ligne a plus de 3 jours : demandez aux RH d’enregistrer votre heure.');
+  const atIso = at.toISOString(), date = localParts(at, ctx.config.timezone).date;
+  // 4. Photo à la première arrivée du jour, comme en ligne.
+  const firstArrival = input.type === 'IN' && !ctx.db.prepare("SELECT 1 FROM punches WHERE user_id = ? AND work_date = ? AND type = 'IN' AND review_status != 'REJECTED' AND at < ?").get(user.id, date, atIso);
+  const photo = firstArrival && input.photo ? jpegBytes(input.photo) : null;
+  if (firstArrival && !photo) throw badRequest('PHOTO_REQUIRED', 'Une photo est demandée à l’arrivée.');
+  const face = photo ? await faceCheck(ctx, user.id, photo, input.livenessFrames.map(jpegBytes)) : { verdict: null, score: null };
+  // 5. Enregistrement, à valider par les RH (arrivée comme départ : l'heure vient du téléphone).
+  const punch = transaction(ctx.db, () => {
+    const before = ctx.db.prepare("SELECT type FROM punches WHERE user_id = ? AND work_date = ? AND review_status != 'REJECTED' AND at <= ? ORDER BY at DESC, id DESC LIMIT 1").get(user.id, date, atIso) as { type: PunchType } | undefined;
+    const after = ctx.db.prepare("SELECT 1 FROM punches WHERE user_id = ? AND work_date = ? AND review_status != 'REJECTED' AND at > ?").get(user.id, date, atIso);
+    if (after || (before?.type === 'IN' ? 'OUT' : 'IN') !== input.type) throw conflict('WRONG_ORDER', 'Ce pointage hors ligne ne suit pas vos pointages de la journée : demandez aux RH de le corriger.');
+    const r = ctx.db.prepare(`INSERT INTO punches (user_id, type, at, work_date, ip, simulated, source, created_by, review_status,
+        web_device_id, device_verdict, device_other_user_id, face_verdict, face_score, geo_verdict, geo_lat, geo_lng, geo_accuracy_m, geo_distance_m,
+        offline, offline_id, device_at, gps_at, received_at)
+      VALUES (?,?,?,?,?,0,'AGENT',?,'PENDING', ?,?,?, ?,?, ?,?,?,?,?, 1,?,?,?,?)`)
+      .run(user.id, input.type, atIso, date, ip, user.id, device.deviceId, device.verdict, null, face.verdict, face.score,
+        geo.verdict, geo.lat, geo.lng, geo.accuracyM, geo.distanceM, input.offlineId, deviceAt.toISOString(), gpsAt?.toISOString() ?? null, now.toISOString());
+    const id = Number(r.lastInsertRowid);
+    if (photo) {
+      const dir = resolve(ROOT, ctx.config.photosDir);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(resolve(dir, `${id}.jpg`), photo);
+      ctx.db.prepare('UPDATE punches SET photo_file = ? WHERE id = ?').run(`${id}.jpg`, id);
+    }
+    return offlineRowToPunch(ctx.db.prepare('SELECT * FROM punches WHERE id = ?').get(id) as Record<string, unknown>);
+  });
+  const skewMin = gpsAt ? Math.round(Math.abs(deviceAt.getTime() - gpsAt.getTime()) / 60_000) : null;
+  audit(ctx, user.id, 'OFFLINE_PUNCH', 'punch', punch.id, { type: input.type, at: atIso, deviceAt: input.deviceAt, gpsAt: input.gpsAt, skewMin, geo: geo.verdict, face: face.verdict });
+  const when = localParts(at, ctx.config.timezone).time, received = localParts(now, ctx.config.timezone).time;
+  notifyRoles(ctx, ['ADMIN', 'HR'], { kind: 'ARRIVAL_TO_REVIEW', title: `${input.type === 'OUT' ? 'Départ' : 'Arrivée'} hors ligne de ${user.fullName} à ${when}`,
+    body: `Reçu à ${received}${skewMin !== null && skewMin > OFFLINE_CLOCK_SKEW_MIN ? ` · l’heure du téléphone diffère de ${skewMin} min de l’heure GPS` : ''} · à valider`, link: '#arrivees' }, user.id);
+  return { punch, duplicate: false };
+}
+
+function offlineRowToPunch(r: Record<string, unknown>): Punch {
+  return { id: r.id as number, userId: r.user_id as number, type: r.type as PunchType, at: r.at as string, workDate: r.work_date as string, networkId: null,
+    source: 'AGENT', simulated: false, reviewStatus: r.review_status as Punch['reviewStatus'], reviewNote: (r.review_note as string | null) ?? null };
 }

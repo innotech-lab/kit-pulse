@@ -2,9 +2,9 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FaceCheckInput, WebPunchInput, ArrivalDecisionInput, ChallengeInput, Id, ManualPunchInput, RangeForUser, type ArrivalReview, type Punch, type PunchType } from '@kit-pulse/contracts';
+import { FaceCheckInput, OfflinePunchInput, WebPunchInput, ArrivalDecisionInput, ChallengeInput, Id, ManualPunchInput, RangeForUser, type ArrivalReview, type Punch, type PunchType } from '@kit-pulse/contracts';
 import { audit } from '../../core/audit.ts';
-import { arrivalSignals, faceCheckOnly, webPunch } from './webPunch.ts';
+import { arrivalSignals, faceCheckOnly, offlinePunch, webPunch } from './webPunch.ts';
 import { DAY_LIMIT, remindMissingOut } from './missingOut.ts';
 import { ROOT } from '../../../../../db/lib.ts';
 import type { Ctx } from '../../core/context.ts';
@@ -97,12 +97,13 @@ export default function presenceModule(ctx: Ctx) {
     punchId: r.id as number, userId: r.user_id as number, fullName: r.full_name as string, badgeId: r.badge_id as string, at: r.at as string, workDate: r.work_date as string,
     deviceLabel: (r.device_label as string | null) ?? null, hasPhoto: !!r.photo_file, reviewStatus: r.review_status as ArrivalReview['reviewStatus'],
     reviewNote: (r.review_note as string | null) ?? null, reviewedAt: (r.reviewed_at as string | null) ?? null, reviewedBy: (r.reviewer as string | null) ?? null,
+    type: r.type as ArrivalReview['type'], offline: r.offline === 1, deviceAt: (r.device_at as string | null) ?? null, gpsAt: (r.gps_at as string | null) ?? null, receivedAt: (r.received_at as string | null) ?? null,
   });
   route('get', '/reviews', () => {
     const since = new Date(ctx.now().getTime() - PHOTO_RETENTION_DAYS * 86_400_000).toISOString();
     return (ctx.db.prepare(`SELECT p.*, u.full_name, u.badge_id, d.label AS device_label, rv.full_name AS reviewer
       FROM punches p JOIN users u ON u.id = p.user_id LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN users rv ON rv.id = p.reviewed_by
-      WHERE p.type = 'IN' AND p.source = 'AGENT' AND (p.review_status = 'PENDING' OR (p.reviewed_at IS NOT NULL AND p.at >= ?))
+      WHERE (p.type = 'IN' OR p.offline = 1) AND p.source = 'AGENT' AND (p.review_status = 'PENDING' OR (p.reviewed_at IS NOT NULL AND p.at >= ?))
       ORDER BY CASE p.review_status WHEN 'PENDING' THEN 0 ELSE 1 END, p.at DESC LIMIT 300`).all(since) as Record<string, unknown>[]).map(toReview);
   });
   route('get', '/reviews/:id/photo', ({ params, res }) => {
@@ -114,13 +115,13 @@ export default function presenceModule(ctx: Ctx) {
   route('post', '/reviews/:id', ({ params, body, user }) => {
     const id = parse(Id, params.id);
     const input = parse(ArrivalDecisionInput, body);
-    const row = ctx.db.prepare("SELECT * FROM punches WHERE id = ? AND type = 'IN'").get(id) as Record<string, unknown> | undefined;
+    const row = ctx.db.prepare("SELECT * FROM punches WHERE id = ? AND (type = 'IN' OR offline = 1)").get(id) as Record<string, unknown> | undefined;
     if (!row) throw notFound('Arrivée introuvable.');
     if (row.user_id === user.id) throw new HttpError(403, 'FORBIDDEN', 'On ne valide jamais sa propre arrivée.');
     if (row.review_status !== 'PENDING') throw conflict('ALREADY_REVIEWED', 'Cette arrivée a déjà été traitée.');
     ctx.db.prepare('UPDATE punches SET review_status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?').run(input.status, input.note, user.id, ctx.now().toISOString(), id);
     audit(ctx, user.id, input.status === 'APPROVED' ? 'ARRIVAL_APPROVED' : 'ARRIVAL_REJECTED', 'punch', id, { userId: row.user_id, at: row.at, note: input.note });
-    if (input.status === 'REJECTED') notify(ctx, [row.user_id as number], { kind: 'ARRIVAL_REJECTED', title: 'Arrivée refusée', body: input.note, link: '#pointage' });
+    if (input.status === 'REJECTED') notify(ctx, [row.user_id as number], { kind: 'ARRIVAL_REJECTED', title: row.type === 'OUT' ? 'Départ hors ligne refusé' : 'Arrivée refusée', body: input.note, link: '#pointage' });
     return toReview(ctx.db.prepare(`SELECT p.*, u.full_name, u.badge_id, d.label AS device_label, rv.full_name AS reviewer FROM punches p JOIN users u ON u.id = p.user_id
       LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN users rv ON rv.id = p.reviewed_by WHERE p.id = ?`).get(id) as Record<string, unknown>);
   });
@@ -129,6 +130,11 @@ export default function presenceModule(ctx: Ctx) {
     const p = await webPunch(ctx, user, parse(WebPunchInput, body), req.ip ?? null);
     res.status(201);
     return p;
+  });
+  route('post', '/offline-punch', async ({ body, user, req, res }) => {
+    const { punch, duplicate } = await offlinePunch(ctx, user, parse(OfflinePunchInput, body), req.ip ?? null);
+    res.status(duplicate ? 200 : 201);
+    return punch;
   });
   route('post', '/face-check', async ({ body, user }) => {
     const input = parse(FaceCheckInput, body);

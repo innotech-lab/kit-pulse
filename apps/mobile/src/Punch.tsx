@@ -8,7 +8,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
 import { siteLocalNow, siteParts, siteDay, serverNow, FaceCheckResult as FaceCheckSchema, WebPunchInput, type AttendanceDay, type MyFaceStatus, type FaceCheckResult, type Punch as PunchRecord, type PunchType, type User, lateness, lateLabel } from '@kit-pulse/contracts';
-import { api } from './api';
+import { api, ApiError } from './api';
+import { clearRefused, saveOfflinePunch, watchOffline, type PendingPunch, type RefusedPunch } from './offlineQueue';
 import { proveDevice } from './device';
 import { ArrivalCamera } from './ArrivalCamera';
 import { Icon } from './icons';
@@ -16,6 +17,9 @@ import { Avatar, Button, Card, Clock, ErrorText, IconButton, Label, ListItem, Lo
 import { duration, isoDay, shiftDate, time } from './time';
 
 type Today = { workDate: string; punches: PunchRecord[]; next: PunchType };
+// Dernière journée connue, pour savoir quoi pointer (arrivée ou départ) même sans réseau.
+const TODAY_CACHE = `${FileSystem.documentDirectory ?? ''}today-cache.json`;
+const offlineError = (e: unknown) => e instanceof ApiError && e.status === 0;
 const instruction = ['Regardez la caméra', 'Tournez légèrement la tête sur le côté', 'Revenez de face'];
 const faceLabel: Record<FaceCheckResult['verdict'], string> = { MATCH: 'Visage reconnu', NO_MATCH: 'Visage non reconnu', NO_FACE: 'Aucun visage détecté', LIVENESS_FAIL: 'La tête n’a pas assez bougé', NO_TEMPLATE: 'Visage pas encore enregistré', UNAVAILABLE: 'Analyse indisponible pour le moment' };
 
@@ -32,7 +36,7 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
 
 export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => void; onJustify?: (kind: 'LATE', date: string) => void }) {
   const c = useTheme(), insets = useSafeAreaInsets();
-  const [today, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
+  const [loadedToday, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
   const [clock, setClock] = useState(() => serverNow()), [refreshing, setRefreshing] = useState(false);
   const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; endTime: string; graceMinutes?: number }[]>([]);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
@@ -40,21 +44,38 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
   const camera = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [face, setFace] = useState<MyFaceStatus | null>(null);
+  const [pending, setPending] = useState<PendingPunch[]>([]), [refused, setRefused] = useState<RefusedPunch[]>([]), [offline, setOffline] = useState(false);
+  useEffect(() => watchOffline((q) => { setPending(q.pending); setRefused(q.refused); }), []);
   useEffect(() => { api<MyFaceStatus>('GET', '/users/me/face').then(setFace).catch(() => {}); }, []);
   async function refresh() {
     try {
       const now = siteLocalNow(), wd = now.getDay() || 7, from = isoDay(shiftDate(now, 1 - wd)), to = isoDay(shiftDate(now, 5 - wd));
       const [t, days, hours] = await Promise.all([api<Today>('GET', '/presence/me/today'), api<AttendanceDay[]>('GET', `/attendance/me?from=${from}&to=${to}`), api<{ weekday: number; startTime: string; endTime: string }[]>('GET', '/attendance/schedule')]);
-      setToday(t); setWeek(days); setSchedule(hours); setError('');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible'); }
+      setToday(t); setWeek(days); setSchedule(hours); setError(''); setOffline(false);
+      void FileSystem.writeAsStringAsync(TODAY_CACHE, JSON.stringify({ today: t, schedule: hours })).catch(() => {});
+    } catch (e) {
+      if (!offlineError(e)) { setError(e instanceof Error ? e.message : 'Chargement impossible'); return; }
+      // Pas de réseau : on reprend la dernière journée connue si c'est bien aujourd'hui.
+      setOffline(true); setError('');
+      try {
+        const cached = JSON.parse(await FileSystem.readAsStringAsync(TODAY_CACHE)) as { today: Today; schedule: typeof schedule };
+        if (cached.today.workDate === siteDay()) { setToday((cur) => cur ?? cached.today); setSchedule((cur) => cur.length ? cur : cached.schedule); }
+      } catch { /* jamais chargé sur ce téléphone */ }
+    }
   }
   useEffect(() => { void refresh(); }, []);
   useEffect(() => { const timer = setInterval(() => setClock(serverNow()), 1000); return () => clearInterval(timer); }, []);
+  let today = loadedToday;
+  // Les pointages hors ligne en attente d'envoi comptent déjà pour l'affichage (arrivée faite, prochain = départ…).
+  const queued = pending.filter((p) => today && siteDay(p.gpsAt ?? p.deviceAt) === today.workDate)
+    .map((p, i): PunchRecord => ({ id: -1 - i, userId: user.id, type: p.type, at: p.gpsAt ?? p.deviceAt, workDate: today!.workDate, networkId: null, source: 'AGENT', simulated: false, reviewStatus: 'PENDING', reviewNote: null }));
+  if (today && queued.length) today = { ...today, punches: [...today.punches, ...queued], next: queued[queued.length - 1]!.type === 'IN' ? 'OUT' : 'IN' };
   const valid = today?.punches.filter((p) => p.reviewStatus !== 'REJECTED') ?? [];
   const hasArrival = valid.some((p) => p.type === 'IN');
   const isReturn = today?.next === 'IN' && hasArrival;
   async function send(type: PunchType, photo: string | null = null, frames: string[] = []) {
     setBusy(true); setError(''); setMessage('');
+    const label = type === 'OUT' ? 'Départ' : isReturn ? 'Retour' : 'Arrivée';
     try {
       const { nonce } = await api<{ nonce: string }>('POST', '/presence/challenge', { type });
       const proof = await proveDevice(nonce, user.fullName).catch(() => ({ deviceKeyId: null, deviceSignature: null, fingerprint: null, privateMode: null }));
@@ -63,7 +84,14 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
       const value = await api<PunchRecord>('POST', '/presence/web-punch', input);
       const done = () => { setCapturing(false); setImages([]); setResult(null); setMessage(`${type === 'OUT' ? 'Départ' : isReturn ? 'Retour' : 'Arrivée'} enregistré à ${time(value.at)}${value.reviewStatus === 'PENDING' ? ' · à valider par les RH' : ''}`); void refresh(); };
       return done;
-    } catch (e) { setError(e instanceof Error ? e.message : 'Pointage impossible'); return false; } finally { setBusy(false); }
+    } catch (e) {
+      if (!offlineError(e)) { setError(e instanceof Error ? e.message : 'Pointage impossible'); return false; }
+      // Pas de réseau : le pointage est gardé sur le téléphone et partira tout seul au retour de la connexion.
+      setOffline(true);
+      const saved = await saveOfflinePunch(type, photo, frames);
+      if (!saved.ok) { setError(saved.message); return false; }
+      return () => { setCapturing(false); setImages([]); setResult(null); setMessage(`Pas de réseau : ${label.toLowerCase()} de ${time(saved.at)} gardé sur le téléphone. Il sera envoyé dès le retour de la connexion, puis validé par les RH.`); };
+    } finally { setBusy(false); }
   }
   async function begin() {
     if (!today) return;
@@ -131,6 +159,17 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
         <Text style={{ color: c.text2, fontSize: 12 }}>{late.kind === 'running' ? `À l’heure jusqu’à ${late.limit}. Pointez votre arrivée dès que vous êtes là.` : late.justified ? 'Retard justifié.' : late.justificationPending ? 'Justification envoyée, en attente des RH.' : `À l’heure jusqu’à ${late.limit}. Touchez ici pour justifier ce retard.`}</Text>
       </View>
       {late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify && <Icon name="chevron-right" size={20} color={c.muted} />}
+    </Pressable></ListItem>}
+    {(offline || pending.length > 0) && <ListItem index={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.warnSoft, borderRadius: 20, padding: 14 }}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={18} color={c.warn} /></View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: c.warn, fontWeight: '800', fontSize: 15 }}>{pending.length ? `${pending.length} pointage${pending.length > 1 ? 's' : ''} en attente d’envoi` : 'Pas de réseau'}</Text>
+        <Text style={{ color: c.text2, fontSize: 12 }}>{pending.length ? `${pending.map((p) => `${p.type === 'OUT' ? 'Départ' : 'Arrivée'} ${time(p.gpsAt ?? p.deviceAt)}`).join(' · ')}. Envoi automatique dès le retour de la connexion.` : 'Vous pouvez quand même pointer : le pointage sera gardé sur le téléphone puis envoyé.'}</Text>
+      </View>
+    </View></ListItem>}
+    {refused.length > 0 && <ListItem index={1}><Pressable accessibilityRole="button" onPress={() => void clearRefused()} style={{ backgroundColor: c.dangerSoft, borderRadius: 20, padding: 14, gap: 4 }}>
+      {refused.map((r, i) => <Text key={i} style={{ color: c.danger, fontSize: 13 }}><Text style={{ fontWeight: '800' }}>{r.type === 'OUT' ? 'Départ' : 'Arrivée'} hors ligne de {time(r.at)} refusé : </Text>{r.message}</Text>)}
+      <Text style={{ color: c.muted, fontSize: 12 }}>Touchez pour masquer</Text>
     </Pressable></ListItem>}
     <ErrorText text={error} /><Notice text={message} />
 

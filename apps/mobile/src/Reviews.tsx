@@ -44,7 +44,7 @@ export function Arrivals({ user }: { user: User }) {
           <Avatar name={a.fullName} size={42} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>{a.fullName}</Text>
-            <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>{a.badgeId} · {time(a.at)} · {s?.device.label ?? a.deviceLabel ?? 'Appareil non identifié'}</Text>
+            <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>{a.badgeId} · {a.offline ? `${a.type === 'OUT' ? 'Départ' : 'Arrivée'} hors ligne · ` : ''}{time(a.at)} · {s?.device.label ?? a.deviceLabel ?? 'Appareil non identifié'}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>{filter === 'DONE' ? <Pill text={decision(a).text} tone={decision(a).tone} /> : tags.length ? tags.map((t) => <Pill key={t.text} text={t.text} tone={t.tone} />) : <Pill text="Indices en cours…" dot={false} />}{!a.hasPhoto && <Pill text="Sans photo" dot={false} />}</View>
           </View>
           <Feather name="chevron-right" size={20} color={c.muted} />
@@ -56,7 +56,7 @@ export function Arrivals({ user }: { user: User }) {
       <View style={{ alignItems: 'center', gap: 6 }}>
         {selected.hasPhoto ? <Image source={{ uri: `${apiBase}/api/presence/reviews/${selected.punchId}/photo` }} style={{ width: 140, height: 180, borderRadius: 20, backgroundColor: c.sunken }} resizeMode="cover" accessibilityLabel={`Photo de ${selected.fullName}`} /> : <Avatar name={selected.fullName} size={72} />}
         <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>{selected.fullName}</Text>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}><Pill text={selected.badgeId} dot={false} /><Pill text={`Arrivée à ${time(selected.at)}`} dot={false} /><Pill text={decision(selected).text} tone={decision(selected).tone} /></View>
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}><Pill text={selected.badgeId} dot={false} /><Pill text={`${selected.type === 'OUT' ? 'Départ' : 'Arrivée'}${selected.offline ? ' hors ligne' : ''} à ${time(selected.at)}`} dot={false} tone={selected.offline ? 'warn' : undefined} /><Pill text={decision(selected).text} tone={decision(selected).tone} /></View>
         <Text style={{ color: c.muted, textTransform: 'capitalize' }}>{day(selected.workDate)}</Text>
       </View>
       {!rejecting && <Card style={{ paddingVertical: 4, gap: 0 }}>
@@ -64,7 +64,8 @@ export function Arrivals({ user }: { user: User }) {
         <Row icon="camera" title="Visage" subtitle={sig ? `${sig.face.verdict ? faceVerdicts[sig.face.verdict] : 'Non disponible'}${sig.face.score !== null ? ` · ressemblance ${Math.round(sig.face.score * 100)} %` : ''}` : 'Chargement…'} />
         <Row icon="pin" title="Lieu" subtitle={sig ? `${sig.geo.verdict ? geoVerdicts[sig.geo.verdict] : 'Non disponible'}${sig.geo.distanceM !== null ? ` · à ${sig.geo.distanceM >= 1000 ? `${(sig.geo.distanceM / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(sig.geo.distanceM)} m`}` : ''}` : 'Chargement…'} last />
       </Card>}
-      {sig?.highConfidence && !rejecting && <Notice text="Confiance élevée : tous les indices concordent" tone="ok" />}
+      {selected.offline && <Notice tone="warn" text={`Pointé hors ligne : ${selected.gpsAt ? 'heure GPS' : 'heure du téléphone'} ${time(selected.at)}${selected.deviceAt && selected.gpsAt && Math.abs(new Date(selected.deviceAt).getTime() - new Date(selected.gpsAt).getTime()) > 600_000 ? `, le téléphone indiquait ${time(selected.deviceAt)}` : ''}${selected.receivedAt ? `, reçu à ${time(selected.receivedAt)}` : ''}. Vérifiez avant de valider.`} />}
+      {sig?.highConfidence && !selected.offline && !rejecting && <Notice text="Confiance élevée : tous les indices concordent" tone="ok" />}
       {selected.reviewNote ? <Card style={{ gap: 6 }}><Text style={{ color: c.muted, fontSize: 12, fontWeight: '700' }}>MOTIF DU REFUS</Text><Text style={{ color: c.text2 }}>{selected.reviewNote}</Text></Card> : null}
       <ErrorText text={error} />
       {selected.reviewStatus === 'PENDING' && (selected.userId === user.id ? <Text style={{ color: c.muted, textAlign: 'center' }}>Une autre personne doit valider votre arrivée.</Text> : rejecting ? <>

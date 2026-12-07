@@ -75,7 +75,8 @@ function ArrivalsPage() {
 
   const pending = (items ?? []).filter((i) => i.reviewStatus === 'PENDING');
   const mine = (i: ArrivalReview) => i.userId === user?.id;
-  const highConfidence = pending.filter((i) => !mine(i) && signals[i.punchId] && 'signals' in signals[i.punchId]! && (signals[i.punchId] as { signals: ArrivalSignals }).signals.highConfidence);
+  // Un pointage hors ligne se vérifie toujours à la main (heure venue du téléphone) : jamais en validation groupée.
+  const highConfidence = pending.filter((i) => !mine(i) && !i.offline && signals[i.punchId] && 'signals' in signals[i.punchId]! && (signals[i.punchId] as { signals: ArrivalSignals }).signals.highConfidence);
   const ordered = [...pending].sort((a, b) => priority(signals[a.punchId]) - priority(signals[b.punchId]));
   const decided = (items ?? []).filter((i) => i.reviewStatus !== 'PENDING');
 
@@ -105,8 +106,12 @@ function ArrivalsPage() {
     {!items ? <Card><Loading /></Card> : pending.length === 0 ? <Card><Empty title="Aucune arrivée en attente">Les nouvelles arrivées apparaîtront ici avec leur photo</Empty></Card> :
       <ul className="arrival-grid">{ordered.map((i) => <li key={i.punchId} className="card arrival">
         <button type="button" className="arrival-photo" onClick={() => setZoom(i)} aria-label={`Agrandir la photo de ${i.fullName}`} disabled={!i.hasPhoto}>
-          {i.hasPhoto ? <img src={`/api/presence/reviews/${i.punchId}/photo`} alt={`Photo de l’arrivée de ${i.fullName}`} loading="lazy" /> : <span>Photo supprimée</span>}
+          {i.hasPhoto ? <img src={`/api/presence/reviews/${i.punchId}/photo`} alt={`Photo de l’arrivée de ${i.fullName}`} loading="lazy" /> : <span>{i.type === 'OUT' ? 'Départ, sans photo' : 'Photo supprimée'}</span>}
         </button>
+        {i.offline && <div className="arrival-offline" role="note">
+          <Tag tone="warn">{i.type === 'OUT' ? 'Départ hors ligne' : 'Arrivée hors ligne'}</Tag>
+          <small>Pointé à <strong>{siteTime(i.at)}</strong>{i.gpsAt ? ' (heure GPS)' : ' (heure du téléphone)'}{i.deviceAt && i.gpsAt && Math.abs(new Date(i.deviceAt).getTime() - new Date(i.gpsAt).getTime()) > 10 * 60_000 ? ` · le téléphone indiquait ${siteTime(i.deviceAt)}` : ''}{i.receivedAt ? ` · reçu à ${siteTime(i.receivedAt)}` : ''}</small>
+        </div>}
         <div className="arrival-signals" aria-label={`Indices de ${i.fullName}`}>
           {!signals[i.punchId] ? <p className="muted">Chargement des indices…</p> : 'error' in signals[i.punchId]! ? <Notice tone="danger">Indices indisponibles. Actualisez avant de décider.</Notice> : (() => { const s = (signals[i.punchId] as { signals: ArrivalSignals }).signals; return isAgent(s) ? <p className="muted">Pointage par l’agent</p> : <>{s.highConfidence && <Tag tone="ok">Confiance élevée</Tag>}{rows(s).map((r) => <div className="arrival-signal" key={r.label}><span>{r.label}</span><Tag tone={r.tone}>{r.text}</Tag></div>)}{s.privateMode && <Tag tone="warn">Navigation privée</Tag>}</>; })()}
         </div>

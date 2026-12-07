@@ -48,6 +48,28 @@ export const WebPunchInput = z.object({
   livenessFrames: z.array(jpeg).max(6).default([]),
 });
 export type WebPunchInput = z.infer<typeof WebPunchInput>;
+
+/**
+ * Pointage hors ligne (app Android) : fait sans réseau, envoyé au retour de la connexion. Pas de défi possible :
+ * le téléphone signe ce contenu avec la clé de l'appareil (offlinePunchPayload). L'heure GPS, fournie par les
+ * satellites, ne dépend pas du réglage du téléphone ; le serveur la préfère à l'horloge du téléphone.
+ */
+export const OfflinePunchInput = z.object({
+  offlineId: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
+  type: PunchType,
+  deviceAt: z.string().datetime(),
+  gpsAt: z.string().datetime().nullable(),
+  deviceKeyId: z.string().min(10).max(100),
+  deviceSignature: z.string().min(20).max(400),
+  geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100_000) }).nullable(),
+  geoError: z.enum(['DENIED', 'UNAVAILABLE']).nullable().default(null),
+  photo: jpeg.nullable().default(null),
+  livenessFrames: z.array(jpeg).max(6).default([]),
+});
+export type OfflinePunchInput = z.infer<typeof OfflinePunchInput>;
+/** Contenu exact signé par le téléphone pour un pointage hors ligne (le même des deux côtés). */
+export const offlinePunchPayload = (p: Pick<OfflinePunchInput, 'offlineId' | 'type' | 'deviceAt' | 'gpsAt' | 'geo'>) =>
+  ['kitpulse-offline', p.offlineId, p.type, p.deviceAt, p.gpsAt ?? '', p.geo?.lat ?? '', p.geo?.lng ?? ''].join('|');
 /** Indices d'une arrivee, montres a la RH (lot 5, X). */
 export const ArrivalSignals = z.object({
   device: z.object({ verdict: DeviceVerdict.nullable(), label: z.string().nullable(), otherUserName: z.string().nullable() }),

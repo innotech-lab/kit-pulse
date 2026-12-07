@@ -34,7 +34,9 @@ export const Punch = z.object({ id: Id, userId: Id, type: PunchType, at: IsoDate
   reviewStatus: PunchReviewStatus.default('APPROVED'), reviewNote: z.string().nullable().default(null) });
 /** Arrivee a valider par les RH (photo prise au pointage, gardee 7 jours). */
 export const ArrivalReview = z.object({ punchId: Id, userId: Id, fullName: z.string(), badgeId: z.string(), at: IsoDate, workDate: WorkDate, deviceLabel: z.string().nullable(),
-  hasPhoto: z.boolean(), reviewStatus: PunchReviewStatus, reviewNote: z.string().nullable(), reviewedAt: IsoDate.nullable(), reviewedBy: z.string().nullable() });
+  hasPhoto: z.boolean(), reviewStatus: PunchReviewStatus, reviewNote: z.string().nullable(), reviewedAt: IsoDate.nullable(), reviewedBy: z.string().nullable(),
+  /** Pointage hors ligne (arrivée ou départ) : heures du téléphone, du GPS et de réception, pour les RH. */
+  type: PunchType.default('IN'), offline: z.boolean().default(false), deviceAt: IsoDate.nullable().default(null), gpsAt: IsoDate.nullable().default(null), receivedAt: IsoDate.nullable().default(null) });
 export type ArrivalReview = z.infer<typeof ArrivalReview>;
 export const ArrivalDecisionInput = z.object({ status: z.enum(['APPROVED', 'REJECTED']), note: z.string().trim().max(300).nullable().default(null) })
   .refine((d) => d.status === 'APPROVED' || !!d.note, { message: 'Un motif est obligatoire pour refuser.', path: ['note'] });
