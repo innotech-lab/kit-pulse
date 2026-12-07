@@ -251,7 +251,7 @@ function PunchPage() {
             <div className="late-text">
               <small>{lateInfo.kind === 'running' ? 'Retard en cours' : ok ? 'Retard justifié' : pending ? 'Justification en attente' : 'Retard à justifier'}</small>
               <strong>{lateInfo.kind === 'running' ? <>Vous êtes en retard de <b>{lateLabel(lateInfo.minutes)}</b></> : <>Arrivé avec <b>{lateLabel(lateInfo.minutes)}</b> de retard</>}</strong>
-              <span>{lateInfo.kind === 'running' ? `La journée commençait à ${lateInfo.start}. Pointez votre arrivée dès que vous êtes là.` : ok ? `Début à ${lateInfo.start} · les RH ont accepté votre justification.` : pending ? `Début à ${lateInfo.start} · les RH vont examiner votre justification.` : `La journée commençait à ${lateInfo.start}.`}</span>
+              <span>{lateInfo.kind === 'running' ? `À l’heure jusqu’à ${lateInfo.limit}. Pointez votre arrivée dès que vous êtes là.` : ok ? `À l’heure jusqu’à ${lateInfo.limit} · les RH ont accepté votre justification.` : pending ? `À l’heure jusqu’à ${lateInfo.limit} · les RH vont examiner votre justification.` : `À l’heure jusqu’à ${lateInfo.limit}.`}</span>
             </div>
             {canJustify && <a className="late-action" href={`#attendance/justify/LATE/${today?.workDate ?? ''}`}>Justifier<Icon name="chevronRight" /></a>}
           </div>;

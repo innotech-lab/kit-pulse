@@ -31,6 +31,6 @@ test('un appareil en retard d’une heure affiche quand même l’heure du serve
 test('le retard se calcule à l’heure de Bujumbura', () => {
   const schedule = [2].map((weekday) => ({ weekday, startTime: '08:00', graceMinutes: 10 }));
   const late = lateness({ now: new Date('2026-12-01T06:25:00Z'), schedule });
-  assert.deepEqual(late, { kind: 'running', minutes: 25, start: '08:00' });
+  assert.deepEqual(late, { kind: 'running', minutes: 15, start: '08:00', limit: '08:10' });
   assert.equal(lateness({ now: new Date('2026-12-01T06:05:00Z'), schedule }), null);
 });

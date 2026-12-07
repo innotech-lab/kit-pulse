@@ -66,7 +66,8 @@ export function computeDays(ctx: Ctx, userId: number, from: string, to: string):
     else if (onLeave(date)) status = 'LEAVE';
     else if (firstIn) {
       const late = minutes(localParts(new Date(firstIn), tz).time) - minutes(sched.start);
-      if (late > sched.grace) { status = 'LATE'; minutesLate = late; } else status = 'PRESENT';
+      // La tolérance (prière du matin) n'est pas du retard : 08:33 avec 30 min de tolérance = 3 min de retard.
+      if (late > sched.grace) { status = 'LATE'; minutesLate = late - sched.grace; } else status = 'PRESENT';
     } else status = date < today || (date === today && minutes(current.time) > minutes(sched.start) + sched.grace) ? 'ABSENT' : 'PENDING';
     const kind = status === 'LATE' ? 'LATE' : status === 'ABSENT' ? 'ABSENCE' : null;
     const justificationStatus = kind ? justs.get(`${date}|${kind}`) ?? null : null;

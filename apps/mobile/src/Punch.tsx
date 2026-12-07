@@ -128,7 +128,7 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
       <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="clock" size={19} color={late.kind === 'arrived' && late.justified ? c.ok : c.warn} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: late.kind === 'arrived' && late.justified ? c.ok : c.warn, fontWeight: '800', fontSize: 15 }}>{late.kind === 'running' ? `Vous êtes en retard de ${lateLabel(late.minutes)}` : `Arrivé avec ${lateLabel(late.minutes)} de retard`}</Text>
-        <Text style={{ color: c.text2, fontSize: 12 }}>{late.kind === 'running' ? `La journée commençait à ${late.start}. Pointez votre arrivée dès que vous êtes là.` : late.justified ? 'Retard justifié.' : late.justificationPending ? 'Justification envoyée, en attente des RH.' : `Début à ${late.start}. Touchez ici pour justifier ce retard.`}</Text>
+        <Text style={{ color: c.text2, fontSize: 12 }}>{late.kind === 'running' ? `À l’heure jusqu’à ${late.limit}. Pointez votre arrivée dès que vous êtes là.` : late.justified ? 'Retard justifié.' : late.justificationPending ? 'Justification envoyée, en attente des RH.' : `À l’heure jusqu’à ${late.limit}. Touchez ici pour justifier ce retard.`}</Text>
       </View>
       {late.kind === 'arrived' && !late.justified && !late.justificationPending && onJustify && <Icon name="chevron-right" size={20} color={c.muted} />}
     </Pressable></ListItem>}

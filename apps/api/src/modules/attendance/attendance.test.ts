@@ -32,7 +32,7 @@ test('Absence du jour apres la tolerance, puis retard au pointage', async () => 
     api.ctx.db.prepare("INSERT INTO punches (user_id, type, at, work_date, simulated, source, created_by) VALUES (4, 'IN', '2026-11-25T07:05:00.000Z', '2026-11-25', 1, 'AGENT', 4)").run();
     api.setClock('2026-11-25T07:05:00.000Z');
     const day = await getDay();
-    assert.deepEqual([day.status, day.minutesLate, day.justificationStatus], ['LATE', 65, null]);
+    assert.deepEqual([day.status, day.minutesLate, day.justificationStatus], ['LATE', 55, null]);
   } finally { await api.close(); }
 });
 
@@ -44,7 +44,7 @@ test('ATT-001/002 : seed du 24/11 conforme a la QA, equipe reservee ADMIN/HR', a
     assert.equal(r.status, 200);
     const by = Object.fromEntries(r.json.map((d: { userId: number }) => [d.userId, d]));
     assert.equal(by[5].status, 'PRESENT');            // 08:10 : limite de tolerance
-    assert.deepEqual([by[6].status, by[6].minutesLate, by[6].justified], ['LATE', 11, false]);
+    assert.deepEqual([by[6].status, by[6].minutesLate, by[6].justified], ['LATE', 1, false]);
     assert.deepEqual([by[7].status, by[7].justified], ['LATE', true]);
     assert.equal(by[8].missingOut, true);
     assert.deepEqual([by[9].status, by[9].justified], ['ABSENT', false]);
