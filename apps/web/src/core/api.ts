@@ -1,5 +1,5 @@
 // GELE : Alain.
-import { noteServerTime, SERVER_TIME_HEADER } from '@kit-pulse/contracts';
+import { noteServerTime, rememberError, SERVER_TIME_HEADER } from '@kit-pulse/contracts';
 export class ApiError extends Error {
   status: number; code: string;
   constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
@@ -14,7 +14,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
       method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-kitpulse': '1' },
       ...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) }),
     });
-  } catch { throw new ApiError(0, 'OFFLINE', 'Serveur injoignable.'); }
+  } catch { rememberError({ code: 'OFFLINE', status: 0, message: 'Serveur injoignable.' }); throw new ApiError(0, 'OFFLINE', 'Serveur injoignable.'); }
   // Heure du serveur : toutes les heures affichées en dépendent, pas de l'horloge du PC.
   noteServerTime(Number(res.headers.get(SERVER_TIME_HEADER)), sentAt);
   if (res.status === 501 && opts.mock !== undefined && import.meta.env.DEV) return opts.mock;
@@ -22,8 +22,10 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   let json: unknown = null;
   try { json = text ? JSON.parse(text) : null; } catch { /* reponse non JSON */ }
   if (!res.ok) {
-    const e = (json as { error?: { code: string; message: string } } | null)?.error;
-    throw new ApiError(res.status, e?.code ?? 'HTTP_ERROR', e?.message ?? `Erreur ${res.status}`);
+    const e = (json as { error?: { code: string; message: string; details?: unknown } } | null)?.error;
+    const info = { code: e?.code ?? 'HTTP_ERROR', status: res.status, message: e?.message ?? `Erreur ${res.status}`, details: e?.details };
+    rememberError(info); // la fenêtre d'erreur retrouve ainsi le type d'erreur
+    throw new ApiError(info.status, info.code, info.message);
   }
   return json as T;
 }

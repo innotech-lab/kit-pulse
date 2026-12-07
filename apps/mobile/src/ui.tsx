@@ -1,6 +1,6 @@
 // Design system mobile KIT-Pulse (thème clair uniquement). Couleurs du logo KiT Hub : violet (Hub) en principal,
 // cyan (l'arc) en repère « maintenant » et en second ton, noir du « KiT » pour le texte. Grandes cartes arrondies.
-import { siteLocalNow } from '@kit-pulse/contracts';
+import { describeError, siteLocalNow, type ErrorKind } from '@kit-pulse/contracts';
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { FEEDBACK_MS, FeedbackIcon, LetterBurst, Spinner, type Feedback } from './feedback';
 import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
@@ -179,7 +179,28 @@ export function Notice({ text, tone = 'ok' }: { text: string; tone?: Tone }) {
   const c = useTheme(), t = toneColors(c, tone);
   return text ? <ListItem index={0}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.bg, borderRadius: 16, padding: 14 }}><Feather name={tone === 'danger' ? 'alert-circle' : 'check-circle'} size={18} color={t.fg} /><Text style={{ color: t.fg, flex: 1, fontWeight: '600' }}>{text}</Text></View></ListItem> : null;
 }
-export function ErrorText({ text }: { text: string }) { return text ? <Notice text={text} tone="danger" /> : null; }
+// Fenêtre d'erreur : un titre clair, le message, et ce qu'il faut faire (au lieu d'un texte rouge).
+const ERROR_ICON: Record<ErrorKind, IconName> = { network: 'alert-circle', login: 'lock', session: 'log-in', rights: 'shield', place: 'pin', punch: 'clock', input: 'file-text', conflict: 'alert-circle', server: 'alert-circle', other: 'alert-circle' };
+export function ErrorText({ text }: { text: string }) {
+  const c = useTheme(), [closed, setClosed] = useState<string | null>(null);
+  useEffect(() => { setClosed(null); }, [text]);
+  if (!text) return null;
+  const v = describeError(text), soft = ['place', 'input', 'punch'].includes(v.kind) ? { fg: c.warn, bg: c.warnSoft } : ['network', 'session', 'conflict', 'other'].includes(v.kind) ? { fg: c.accent, bg: c.accentSoft } : { fg: c.danger, bg: c.dangerSoft };
+  const close = () => setClosed(text);
+  return <Modal visible={closed !== text} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <Pressable onPress={close} style={{ flex: 1, backgroundColor: 'rgba(16,12,36,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Pressable accessibilityRole="alert" onPress={() => {}} style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: 26, padding: 22, gap: 12, alignItems: 'center' }}>
+        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: soft.bg, alignItems: 'center', justifyContent: 'center' }}><Feather name={ERROR_ICON[v.kind]} size={26} color={soft.fg} /></View>
+        <Text style={{ color: c.text, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{v.title}</Text>
+        <Text style={{ color: c.text, fontSize: 15, lineHeight: 21, textAlign: 'center' }}>{v.message}</Text>
+        {v.hint && <Text style={{ color: c.text2, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>{v.hint}</Text>}
+        <Pressable accessibilityRole="button" onPress={close} style={{ alignSelf: 'stretch', height: 50, borderRadius: 25, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
+          <Text style={{ color: c.onAccent, fontSize: 16, fontWeight: '800' }}>Compris</Text>
+        </Pressable>
+      </Pressable>
+    </Pressable>
+  </Modal>;
+}
 /** Feuille du bas (détail, formulaire). */
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const c = useTheme(), insets = useSafeAreaInsets();

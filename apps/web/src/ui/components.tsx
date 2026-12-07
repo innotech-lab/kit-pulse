@@ -1,7 +1,7 @@
 // Francis. Composants communs. Un besoin nouveau = demande a Francis, pas de copie locale.
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { serverNow, siteParts, siteTime, type AvailabilityStatus } from '@kit-pulse/contracts';
+import { describeError, serverNow, siteParts, siteTime, type AvailabilityStatus, type ErrorKind } from '@kit-pulse/contracts';
 
 /* ---------- Icones (trace lucide, 1.5 de trait, une seule taille par contexte) ---------- */
 const PATHS = {
@@ -112,7 +112,22 @@ export const TextArea = ({ label, ...p }: TextareaHTMLAttributes<HTMLTextAreaEle
 export type Tone = 'neutral' | 'ok' | 'warn' | 'danger' | 'accent';
 export const Tag = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) =>
   <span className={`tag${tone === 'neutral' ? '' : ` tag-${tone}`}`}>{children}</span>;
+/* ---------- Fenêtre d'erreur : un titre clair, le message, et ce qu'il faut faire ---------- */
+const ERROR_ICON: Record<ErrorKind, IconName> = { network: 'wifi', login: 'key', session: 'login', rights: 'userX', place: 'alert', punch: 'clock', input: 'edit', conflict: 'info', server: 'alert', other: 'info' };
+/** Toute erreur des pages (Notice tone="danger") s'ouvre dans cette fenêtre au lieu d'un texte rouge. */
+export function ErrorPopup({ text }: { text: string }) {
+  const [closed, setClosed] = useState<string | null>(null);
+  useEffect(() => { setClosed(null); }, [text]);
+  const view = describeError(text);
+  return <Modal open={closed !== text} size="sm" title={view.title} onClose={() => setClosed(text)} footer={<Button onClick={() => setClosed(text)}>Compris</Button>}>
+    <div className={`error-panel error-${view.kind}`} role="alert">
+      <span className="error-panel-icon" aria-hidden="true"><Icon name={ERROR_ICON[view.kind]} size={22} /></span>
+      <div><p>{view.message}</p>{view.hint && <p className="error-panel-hint">{view.hint}</p>}</div>
+    </div>
+  </Modal>;
+}
 export function Notice({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'danger' | 'ok'; children: ReactNode }) {
+  if (tone === 'danger' && (typeof children === 'string' || typeof children === 'number')) return <ErrorPopup text={String(children)} />;
   const cls = tone === 'danger' ? 'error' : tone === 'warn' ? 'mock' : tone === 'ok' ? 'toast' : 'notice';
   if (tone === 'ok') return createPortal(<p role="status" className="toast"><Icon name="check" size={16} />{children}</p>, document.body);
   return <p role={tone === 'danger' ? 'alert' : 'status'} className={cls}>{children}</p>;

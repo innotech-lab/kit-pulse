@@ -53,7 +53,7 @@ function ReviewsPage() {
   const who = (id: number) => names[id] ?? `Compte ${id}`;
   return <Page title="Justifications à traiter" meta={loading ? "Lecture…" : pending.length ? `${pending.length} en attente de décision` : "Tout est traité"}>
     {demo && <Notice tone="warn">Données fictives de démonstration : ne les traitez pas comme des demandes réelles</Notice>}
-    {error && <Notice tone="danger">Impossible de charger ou traiter les justifications : {error}</Notice>}
+    {error && <Notice tone="danger">{error}</Notice>}
     {notice && <Notice tone="ok">{notice}</Notice>}
     {loading ? <Card><Loading /></Card> : pending.length === 0 ? <Card><Empty title="Aucune justification en attente">Les nouvelles demandes apparaîtront ici</Empty></Card> :
       <ul className="review-list">{pending.map((item) => <li key={item.id} className="card review">

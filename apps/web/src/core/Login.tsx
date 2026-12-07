@@ -3,7 +3,7 @@
 // a droite le formulaire. Les horaires et la tolerance viennent de la base.
 import { useEffect, useState, type FormEvent } from 'react';
 import { siteFormat, siteParts } from '@kit-pulse/contracts';
-import { Button, Clock, Field, Icon, useSecondClock } from '../ui/components.tsx';
+import { Button, Clock, ErrorPopup, Field, Icon, useSecondClock } from '../ui/components.tsx';
 import { api } from './api.ts';
 import { useSession } from './session.tsx';
 
@@ -92,7 +92,7 @@ export function Login() {
           <form onSubmit={submit}>
             <Field label="Adresse e-mail" name="email" type="email" autoComplete="username" placeholder="prenom.nom@kit-hub.com" required />
             <Field label="Mot de passe" name="password" type="password" autoComplete="current-password" required />
-            {error && <p role="alert" className="error">{error}</p>}
+            {error && <ErrorPopup text={error} />}
             <Button type="submit" size="lg" disabled={busy} icon="login">{busy ? 'Connexion…' : 'Se connecter'}</Button>
           </form>
           <p className="auth-help"><Icon name="info" size={16} />Mot de passe oublié ? Demandez une réinitialisation à l’administration.</p>

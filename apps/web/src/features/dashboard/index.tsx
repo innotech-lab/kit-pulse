@@ -100,7 +100,7 @@ function MonthlyRecap({ count, onOpenMonth }: { count: number; onOpenMonth: (fir
       .then((res) => { if (live) setRows(res); }).catch((e: Error) => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [count]);
-  if (error) return <Notice tone="danger">Impossible de charger le récapitulatif : {error}</Notice>;
+  if (error) return <Notice tone="danger">{error}</Notice>;
   if (!rows) return <Card><Loading /></Card>;
   const sum = (rs: PersonReport[], k: keyof PersonReport) => rs.reduce((n, x) => n + (x[k] as number), 0);
   const people = [...new Map(rows.flatMap((x) => x.reports).map((x) => [x.userId, x.fullName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -214,7 +214,7 @@ function DashboardPage() {
       </div>{period === 'recap'
         ? <div className="segmented" role="group" aria-label="Nombre de mois">{[6, 12].map((n) => <button key={n} type="button" aria-pressed={recapMonths === n} onClick={() => setRecapMonths(n)}>{n} mois</button>)}</div>
         : <div className="week-nav"><IconButton icon="chevronLeft" label={`${unit} précédent${fem}`} onClick={() => move(-1)} /><Button size="sm" variant="secondary" disabled={atPresent && (period !== 'day' || day === todayIso)} onClick={() => setDay(todayIso)}>{period === 'day' ? 'Aujourd’hui' : period === 'week' ? 'Cette semaine' : 'Ce mois-ci'}</Button><IconButton icon="chevronRight" label={`${unit} suivant${fem}`} disabled={atPresent} onClick={() => move(1)} /></div>}</>}>
-      {error && <Notice tone="danger">Impossible de charger le bilan : {error}</Notice>}
+      {error && <Notice tone="danger">{error}</Notice>}
 
       {period === 'recap' ? <MonthlyRecap count={recapMonths} onOpenMonth={(m) => { setDay(m); setPeriod('month'); }} /> : <>
       <div className="stats">

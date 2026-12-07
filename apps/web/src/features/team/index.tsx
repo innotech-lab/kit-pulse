@@ -58,7 +58,7 @@ function TeamPage() {
   const counts = AVAILABILITY_STATUSES.map((s) => ({ s, n: rows.filter((r) => r.status === s).length })).filter((c) => c.n > 0);
   return <Page title="Équipe" meta={loading ? "Lecture des disponibilités…" : counts.map((c) => `${c.n} ${LABELS[c.s].toLowerCase()}`).join(" · ")}>
     {demo && <Notice tone="warn">Données de démonstration : elles ne représentent pas les disponibilités réelles</Notice>}
-    {error && <Notice tone="danger">Impossible de charger ou modifier les disponibilités : {error}</Notice>}
+    {error && <Notice tone="danger">{error}</Notice>}
     <div className="split split-rev">
       <Card title="Disponibilités" meta={`${visible.length} personne${visible.length > 1 ? "s" : ""}`}>
         <div className="feature-filters">

@@ -1,4 +1,4 @@
-import { noteServerTime, SERVER_TIME_HEADER, type User } from '@kit-pulse/contracts';
+import { noteServerTime, rememberError, SERVER_TIME_HEADER, type User } from '@kit-pulse/contracts';
 
 const configured = process.env.EXPO_PUBLIC_API_URL?.trim() || 'https://pulse.kit-hub.com';
 export const apiBase = configured.replace(/\/+$/, '').replace(/\/api$/, '');
@@ -18,7 +18,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
       method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-KitPulse': '1', 'X-KitPulse-Client': 'mobile' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  } catch { throw new ApiError(0, 'OFFLINE', 'Serveur inaccessible. Vérifiez votre connexion et l’adresse de l’API.'); }
+  } catch { const message = 'Serveur inaccessible. Vérifiez votre connexion.'; rememberError({ code: 'OFFLINE', status: 0, message }); throw new ApiError(0, 'OFFLINE', message); }
   // Heure du serveur : toutes les heures affichées en dépendent, pas de l'horloge du téléphone.
   noteServerTime(Number(response.headers.get(SERVER_TIME_HEADER)), sentAt);
   const text = await response.text();
@@ -26,8 +26,10 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   try { result = text ? JSON.parse(text) : null; } catch { /* Une réponse inattendue reste une erreur HTTP. */ }
   if (!response.ok) {
     if (response.status === 401 && path !== '/auth/login') expired?.();
-    const error = (result as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ApiError(response.status, error?.code ?? 'HTTP_ERROR', error?.message ?? `Erreur ${response.status}`);
+    const error = (result as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
+    const info = { code: error?.code ?? 'HTTP_ERROR', status: response.status, message: error?.message ?? `Erreur ${response.status}`, details: error?.details };
+    rememberError(info); // la fenêtre d'erreur retrouve ainsi le type d'erreur
+    throw new ApiError(info.status, info.code, info.message);
   }
   return result as T;
 }

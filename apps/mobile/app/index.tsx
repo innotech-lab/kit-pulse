@@ -20,7 +20,7 @@ import { STATUS_COLOR, STATUS_LABEL, Team } from '../src/Team';
 import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel';
 import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
-import { Avatar, Button, Card, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
+import { Avatar, Button, Card, ErrorText, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
 import { PermissionsGate } from '../src/Permissions';
 import { startOfflineSync } from '../src/offlineQueue';
 import { AppVersion } from '../src/UpdateBanner';
@@ -127,7 +127,7 @@ function Home() {
       <IconButton icon="bell" label="Notifications" badge={unread} onPress={() => setBell(true)} />
     </View>
     <ListItem style={{ flex: 1 }} key={current} index={0}>{content}</ListItem>
-    {logoutError ? <View style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(insets.bottom, 12) + 96 }}><Notice text={logoutError} tone="danger" /></View> : null}
+    <ErrorText text={logoutError} />
 
     <TabBar bottom={Math.max(insets.bottom, 12)} floating={hr && pages.includes('dashboard') ? { key: 'dashboard', icon: 'grid', label: 'Tableau de bord' } : undefined} current={current} onSelect={(k) => go(k as Page)} tabs={visibleTabs.map((t, i) => ({ key: t.page, icon: t.icon, label: labels[t.page], count: count(t.page), center: i === 2 && t.page === home }))} />
 

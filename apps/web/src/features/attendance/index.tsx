@@ -82,7 +82,7 @@ function AttendancePage() {
   const tone = (d: AttendanceDay) => d.status === "PRESENT" ? "ok" : d.status === "LATE" ? (d.justified ? "neutral" : "warn") : d.status === "ABSENT" ? (d.justified ? "neutral" : "danger") : "neutral";
   return <Page title="Mes présences" meta={`${siteParts().year} · depuis mon arrivée`} actions={<Button icon="plus" onClick={() => setShowForm(true)}>Justifier un retard ou une absence</Button>}>
     {demo && <Notice tone="warn">Données de démonstration : elles ne correspondent pas à votre présence réelle</Notice>}
-    {error && <Notice tone="danger">Impossible de charger ou transmettre les informations : {error}</Notice>}
+    {error && <Notice tone="danger">{error}</Notice>}
     {notice && <Notice tone="ok">{notice}</Notice>}
     <div className="stats">
       <Stat label="Jours pointés" value={worked.filter((d) => d.status === "PRESENT" || d.status === "LATE").length} note={`sur ${worked.filter((d) => d.status !== "PENDING").length} jours travaillés`} accent />

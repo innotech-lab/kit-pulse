@@ -752,3 +752,11 @@ textarea.letter-body:focus { outline: none; }
 /* Pointage hors ligne dans « Arrivées à valider » */
 .arrival-offline { display: grid; gap: 4px; padding: 8px 12px; border-radius: 12px; background: var(--warn-soft); }
 .arrival-offline small { color: var(--text-2); }
+
+/* Fenêtre d'erreur */
+.error-panel { display: flex; gap: 14px; align-items: flex-start; }
+.error-panel p { margin: 0; line-height: 1.5; color: var(--text); }
+.error-panel .error-panel-hint { margin-top: 8px; color: var(--text-2); font-size: 14px; }
+.error-panel-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); }
+.error-network .error-panel-icon, .error-session .error-panel-icon, .error-other .error-panel-icon, .error-conflict .error-panel-icon { background: var(--accent-soft); color: var(--accent); }
+.error-place .error-panel-icon, .error-input .error-panel-icon, .error-punch .error-panel-icon { background: var(--warn-soft); color: var(--warn); }
