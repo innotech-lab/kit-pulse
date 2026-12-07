@@ -16,12 +16,32 @@ function readToken(req: Request): string | null {
   const m = /(?:^|;\s*)kp_session=([A-Za-z0-9_-]{20,})/.exec(req.headers.cookie ?? '');
   return m ? m[1]! : null;
 }
-export function openSession(ctx: Ctx, res: Response, userId: number): void {
+/** L'app mobile s'annonce par cet en-tête : ses sessions durent ctx.config.mobileSessionDays et se prolongent seules. */
+export const isMobileClient = (req: Request) => req.get('x-kitpulse-client') === 'mobile';
+const lifetimeMs = (ctx: Ctx, mobile: boolean) => (mobile ? ctx.config.mobileSessionDays * 24 : ctx.config.sessionHours) * 3_600_000;
+const setCookie = (ctx: Ctx, res: Response, token: string, maxAge: number) => res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: ctx.config.production, maxAge, path: '/' });
+
+export function openSession(ctx: Ctx, res: Response, userId: number, mobile = false): void {
   const token = randomBytes(32).toString('base64url');
-  const now = ctx.now(), maxAge = ctx.config.sessionHours * 3_600_000;
+  const now = ctx.now(), maxAge = lifetimeMs(ctx, mobile);
   ctx.db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now.toISOString());
   ctx.db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hash(token), userId, now.toISOString(), new Date(now.getTime() + maxAge).toISOString());
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: ctx.config.production, maxAge, path: '/' });
+  setCookie(ctx, res, token, maxAge);
+}
+/**
+ * App mobile : à chaque requête, une session valide est prolongée (au plus une fois par jour) pour durer encore
+ * mobileSessionDays. Quelqu'un qui ouvre l'app régulièrement ne se reconnecte plus. Déconnexion et compte
+ * désactivé coupent toujours la session immédiatement.
+ */
+export function renewMobileSession(ctx: Ctx, req: Request, res: Response): void {
+  if (!isMobileClient(req)) return;
+  const token = readToken(req);
+  if (!token) return;
+  const now = ctx.now(), maxAge = lifetimeMs(ctx, true), target = new Date(now.getTime() + maxAge).toISOString();
+  const row = ctx.db.prepare('SELECT expires_at FROM sessions WHERE token_hash = ? AND expires_at > ?').get(hash(token), now.toISOString()) as { expires_at: string } | undefined;
+  if (!row || new Date(target).getTime() - new Date(row.expires_at).getTime() < 86_400_000) return;
+  ctx.db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').run(target, hash(token));
+  setCookie(ctx, res, token, maxAge);
 }
 export function closeSession(ctx: Ctx, req: Request, res: Response): void {
   const token = readToken(req);

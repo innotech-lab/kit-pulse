@@ -15,7 +15,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   const sentAt = Date.now();
   try {
     response = await fetch(`${apiBase}/api${path}`, {
-      method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-KitPulse': '1' },
+      method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-KitPulse': '1', 'X-KitPulse-Client': 'mobile' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch { throw new ApiError(0, 'OFFLINE', 'Serveur inaccessible. Vérifiez votre connexion et l’adresse de l’API.'); }

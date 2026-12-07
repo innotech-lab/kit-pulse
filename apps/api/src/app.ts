@@ -1,5 +1,6 @@
 // GELE : Daniel. Les modules sont decouverts automatiquement : personne n'edite ce fichier
 // pour ajouter une route, donc aucun conflit de fusion ici.
+import { renewMobileSession } from './core/session.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -23,6 +24,8 @@ export async function createApp(ctx: Ctx) {
   app.use('/api', express.json({ limit: '100kb' }));
   // Heure du serveur dans chaque reponse : le web et l'app l'affichent a la place de l'horloge de l'appareil.
   app.use('/api', (_req, res, next) => { res.set('X-Server-Time', String(ctx.now().getTime())); next(); });
+  // App mobile : session prolongée à chaque utilisation (plus de reconnexion après 12 h).
+  app.use('/api', (req, res, next) => { renewMobileSession(ctx, req, res); next(); });
   // Protection CSRF : cookie SameSite=Strict + en-tete impossible a poser depuis un formulaire tiers.
   app.use('/api', (req, _res, next) => {
     if (!['GET', 'HEAD'].includes(req.method) && req.get('x-kitpulse') !== '1') throw new HttpError(403, 'CSRF', 'En-tete X-KitPulse manquant.');

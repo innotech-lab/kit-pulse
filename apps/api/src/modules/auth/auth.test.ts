@@ -44,3 +44,32 @@ test('session expiree refusee', async (t) => {
   api.setClock('2026-11-26T06:00:00.000Z');
   assert.equal((await api.call('GET', '/auth/me', { cookie })).status, 401);
 });
+
+test('App mobile : session de 90 jours prolongée à chaque utilisation ; web : 12 h', async () => {
+  const { startTestApi } = await import('../../testing.ts');
+  const { SEED_PASSWORD } = await import('../../../../../db/seed/10_users.ts');
+  const api = await startTestApi();
+  try {
+    const mobile = { 'x-kitpulse-client': 'mobile' };
+    const body = { email: 'daniel@kitpulse.local', password: SEED_PASSWORD };
+    const web = (await api.call('POST', '/auth/login', { body })).cookie;
+    const app = (await api.call('POST', '/auth/login', { body, headers: mobile })).cookie;
+    const at = (iso: string) => api.setClock(iso);
+    // 13 h plus tard : le web est déconnecté, l'app non.
+    at('2026-11-25T19:00:00.000Z');
+    assert.equal((await api.call('GET', '/auth/me', { cookie: web })).status, 401);
+    assert.equal((await api.call('GET', '/auth/me', { cookie: app, headers: mobile })).status, 200);
+    // Utilisée régulièrement, l'app reste connectée bien au-delà de 90 jours après la connexion.
+    for (const day of ['2027-01-20', '2027-04-10', '2027-06-30']) {
+      at(`${day}T07:00:00.000Z`);
+      assert.equal((await api.call('GET', '/auth/me', { cookie: app, headers: mobile })).status, 200, day);
+    }
+    // Sans utilisation pendant plus de 90 jours : reconnexion demandée.
+    at('2027-10-15T07:00:00.000Z');
+    assert.equal((await api.call('GET', '/auth/me', { cookie: app, headers: mobile })).status, 401);
+    // La déconnexion coupe tout de suite.
+    const again = (await api.call('POST', '/auth/login', { body, headers: mobile })).cookie;
+    await api.call('POST', '/auth/logout', { cookie: again, headers: mobile });
+    assert.equal((await api.call('GET', '/auth/me', { cookie: again, headers: mobile })).status, 401);
+  } finally { await api.close(); }
+});
