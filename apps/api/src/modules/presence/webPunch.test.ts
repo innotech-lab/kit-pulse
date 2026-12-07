@@ -152,3 +152,29 @@ test('Pointage hors ligne : signé par son téléphone, heure GPS, au KiT Hub, v
   // Un pointage hors ligne qui ne suit pas l'ordre de la journée : refusé.
   assert.equal((await offline('OUT', 'offline-0007-aaaa-bbbb', '2026-11-25T15:20:00.000Z', null, { ...KITHUB, accuracy: 12 })).json.error.code, 'WRONG_ORDER');
 });
+
+test('Navigation privée sur le téléphone d’un collègue : nouvelle clé, mais même machine → « ressemble à l’appareil de… »', async (t) => {
+  const { api } = await setup(); t.after(() => api.close());
+  const daniel = await api.login('daniel'), stany = await api.login('stany'), rh = await api.login('rh'), admin = await api.login('admin');
+  const FP = 'ab12cd34ef56ab12cd34ef56ab12cd34';
+  // Le téléphone de Daniel, enregistré depuis longtemps.
+  const danielKey = browserKey();
+  await api.call('POST', '/devices/web/register', { cookie: daniel, body: { publicKey: danielKey.pub, label: 'Téléphone de Daniel', fingerprint: FP } });
+  api.setClock('2026-11-25T06:30:00.000Z');
+  // Stany s'y connecte en navigation privée : le navigateur repart de zéro, nouvelle clé enregistrée au nom de Stany.
+  const privateKey = browserKey();
+  const keyId = (await api.call('POST', '/devices/web/register', { cookie: stany, body: { publicKey: privateKey.pub, label: 'Téléphone Android de Stany', fingerprint: FP } })).json.keyId;
+  const adminNotes = (await api.call('GET', '/notifications', { cookie: admin })).json.items as { title: string }[];
+  assert.ok(adminNotes.some((n) => n.title.includes('Stany') && n.title.includes('Daniel')), 'les admins sont prévenus dès l’enregistrement');
+  const { nonce } = (await api.call('POST', '/presence/challenge', { cookie: stany, body: { type: 'IN' } })).json;
+  const p = await api.call('POST', '/presence/web-punch', { cookie: stany, body: { type: 'IN', nonce, deviceKeyId: keyId, deviceSignature: privateKey.sign(nonce), fingerprint: FP, privateMode: null, geo: { ...KITHUB, accuracy: 15 }, geoError: null, photo: PHOTO, livenessFrames: [] } });
+  assert.equal(p.status, 201);
+  const sig = (await api.call('GET', `/presence/reviews/${p.json.id}/signals`, { cookie: rh })).json;
+  assert.deepEqual([sig.device.verdict, sig.device.otherUserName, sig.highConfidence], ['LIKE_OTHER', 'Daniel', false]);
+  // Daniel, lui, pointe normalement depuis son propre téléphone : rien à signaler.
+  const n2 = (await api.call('POST', '/presence/challenge', { cookie: daniel, body: { type: 'IN' } })).json.nonce;
+  const kd = (await api.call('POST', '/devices/web/register', { cookie: daniel, body: { publicKey: danielKey.pub, label: 'Téléphone de Daniel', fingerprint: FP } })).json.keyId;
+  const d = await api.call('POST', '/presence/web-punch', { cookie: daniel, body: { type: 'IN', nonce: n2, deviceKeyId: kd, deviceSignature: danielKey.sign(n2), fingerprint: FP, privateMode: false, geo: { ...KITHUB, accuracy: 15 }, geoError: null, photo: PHOTO, livenessFrames: [] } });
+  const sigD = (await api.call('GET', `/presence/reviews/${d.json.id}/signals`, { cookie: rh })).json;
+  assert.equal(sigD.device.verdict, 'OWN');
+});

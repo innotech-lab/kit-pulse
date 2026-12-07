@@ -1,7 +1,7 @@
 // Appareils web (V2-L1) : reconnus par la cle du navigateur.
 import { Id, WebDeviceRegisterInput } from '@kit-pulse/contracts';
 import { notifyRoles } from '../../core/notify.ts';
-import { assertP256, DEVICE_SELECT, deviceDetail, toWebDevice, webKeyIdOf } from './webDevices.ts';
+import { assertP256, olderTwinOfOther, DEVICE_SELECT, deviceDetail, toWebDevice, webKeyIdOf } from './webDevices.ts';
 import { audit } from '../../core/audit.ts';
 import type { Ctx } from '../../core/context.ts';
 import { notFound } from '../../core/errors.ts';
@@ -25,6 +25,14 @@ export default function devicesModule(ctx: Ctx) {
       .run(keyId, input.publicKey, user.id, input.label, input.fingerprint, status, ctx.now().toISOString());
     const id = Number(r.lastInsertRowid);
     audit(ctx, user.id, 'WEB_DEVICE_REGISTER', 'web_device', id, { label: input.label, status });
+    // Nouvel appareil qui a la même empreinte matérielle que celui d'un collègue : sans doute son téléphone ou son PC
+    // (navigation privée, autre navigateur). Les admins sont prévenus tout de suite.
+    const twin = input.fingerprint ? olderTwinOfOther(ctx, input.fingerprint, user.id, ctx.now().toISOString()) : undefined;
+    if (twin) {
+      const other = (ctx.db.prepare('SELECT full_name FROM users WHERE id = ?').get(twin.owner_id as number) as { full_name: string } | undefined)?.full_name ?? 'un collègue';
+      audit(ctx, user.id, 'WEB_DEVICE_LOOKS_LIKE_OTHER', 'web_device', id, { otherUserId: twin.owner_id, otherDeviceId: twin.id });
+      notifyRoles(ctx, ['ADMIN'], { kind: 'DEVICE_USED_BY_OTHER', title: `Nouvel appareil de ${user.fullName} qui ressemble à celui de ${other}`, body: `« ${input.label} » a la même empreinte que « ${twin.label as string} » : navigation privée ou autre navigateur sur l’appareil de ${other} ? Même modèle possible.`, link: '#admin/devices' }, user.id);
+    }
     if (status === 'PENDING') notifyRoles(ctx, ['ADMIN'], { kind: 'DEVICE_TO_APPROVE', title: `Nouvel appareil à approuver : ${input.label}`, body: `Enregistré par ${user.fullName}`, link: '#admin/devices' }, user.id);
     return { id, keyId, status, mine: true };
   });

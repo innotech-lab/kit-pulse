@@ -31,6 +31,12 @@ export function deviceDetail(ctx: Ctx, id: number): WebDeviceDetail | null {
   return { ...toWebDevice(row), usedBy };
 }
 
+/** Appareil d'un AUTRE compte, plus ancien, avec la même empreinte matérielle (non révoqué). */
+export function olderTwinOfOther(ctx: Ctx, fingerprint: string, userId: number, before: string): Row | undefined {
+  return ctx.db.prepare("SELECT id, owner_id, label FROM web_devices WHERE fingerprint = ? AND owner_id != ? AND status != 'REVOKED' AND created_at < ? ORDER BY created_at LIMIT 1")
+    .get(fingerprint, userId, before) as Row | undefined;
+}
+
 export interface DeviceCheck { verdict: DeviceVerdict; deviceId: number | null; otherUserId: number | null; label: string | null }
 
 /**
@@ -52,6 +58,14 @@ export function checkDevice(ctx: Ctx, userId: number, nonce: string, keyId: stri
       if (ok) {
         ctx.db.prepare('UPDATE web_devices SET last_seen_at = ? WHERE id = ?').run(ctx.now().toISOString(), d.id as number);
         const own = d.owner_id === userId;
+        // Navigation privée ou autre navigateur sur le téléphone d'un collègue : la clé est neuve et enregistrée au nom
+        // de la personne, mais la machine est la même. Si l'empreinte matérielle correspond à un appareil PLUS ANCIEN
+        // d'un collègue, on le signale (« ressemble à l'appareil de… »). Même modèle de téléphone possible : les RH tranchent.
+        const print = fingerprint ?? (d.fingerprint as string | null);
+        if (own && print) {
+          const twin = olderTwinOfOther(ctx, print, userId, d.created_at as string);
+          if (twin) return { verdict: 'LIKE_OTHER', deviceId: d.id as number, otherUserId: twin.owner_id as number, label: twin.label as string };
+        }
         return { verdict: own ? 'OWN' : 'OTHER', deviceId: d.id as number, otherUserId: own ? null : (d.owner_id as number), label: d.label as string };
       }
     }
