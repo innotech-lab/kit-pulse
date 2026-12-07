@@ -35,6 +35,8 @@ npx expo-updates fingerprint:generate --platform android   # comparer le hash av
 
 Un changement natif se discute avant : il impose une réinstallation à toute l’équipe.
 
+**Piège** : l’empreinte compte aussi certains fichiers qui n’ont rien de natif (un `.gitignore` ajouté dans `apps/mobile` a suffi à la changer, et les mises à jour n’étaient plus livrées aux APK installés). Ces fichiers sont listés dans `apps/mobile/.fingerprintignore`. Après un push sur `mobile`, vérifiez toujours dans le workflow que l’étape « Mise à jour des téléphones » a tourné, et non « Nouvel APK de production ».
+
 ## Lancer l’app en développement
 
 ### Version de développement (recommandée)

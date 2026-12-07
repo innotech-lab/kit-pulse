@@ -1,0 +1,3 @@
+# Fichiers sans effet sur le code natif : ne doivent pas changer l'empreinte (sinon les mises a jour
+# ne sont plus livrees aux APK deja installes).
+.gitignore
