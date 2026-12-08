@@ -194,6 +194,7 @@ export function ErrorText({ text }: { text: string }) {
         <Text style={{ color: c.text, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{v.title}</Text>
         <Text style={{ color: c.text, fontSize: 15, lineHeight: 21, textAlign: 'center' }}>{v.message}</Text>
         {v.hint && <Text style={{ color: c.text2, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>{v.hint}</Text>}
+        {v.reference && <Text selectable style={{ color: c.muted, fontSize: 12, textAlign: 'center', fontFamily: 'monospace' }}>{v.reference}</Text>}
         <Pressable accessibilityRole="button" onPress={close} style={{ alignSelf: 'stretch', height: 50, borderRadius: 25, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
           <Text style={{ color: c.onAccent, fontSize: 16, fontWeight: '800' }}>Compris</Text>
         </Pressable>

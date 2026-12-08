@@ -8,12 +8,12 @@
 - Toutes les routes sont préfixées par `/api/<module>`.
 - Authentification : cookie de session `httpOnly` posé par `POST /api/auth/login`. L’app mobile utilise le même cookie.
 - Toute écriture (POST, PUT, PATCH, DELETE) exige l’en-tête `X-KitPulse: 1` (protection CSRF).
-- Réponse d’erreur : `{ "error": { "code", "message", "details" } }`. Codes HTTP : 400 données invalides, 401 non connecté, 403 droits insuffisants ou mot de passe à changer (`MUST_CHANGE_PASSWORD`), 404, 409 conflit.
+- Réponse d’erreur : `{ "error": { "code", "message", "details", "ref" } }` ; `ref` (aussi dans l’en-tête `X-Request-Ref`) est affichée dans la fenêtre d’erreur et retrouvée dans la table `error_log` (`GET /api/errors?ref=…`). Codes HTTP : 400 données invalides, 401 non connecté, 403 droits insuffisants ou mot de passe à changer (`MUST_CHANGE_PASSWORD`), 404, 409 conflit.
 - Périodes : `?from=AAAA-MM-JJ&to=AAAA-MM-JJ`. Dates-heures en UTC (`…Z`) ; `workDate` est le jour local (Africa/Bujumbura).
 - Les corps de requête et de réponse sont décrits par les schémas Zod de `packages/contracts/src/` (`schemas.ts`, `v2.ts`, `leaves.ts`, `activity.ts`, `faceConsent.ts`).
 - Santé du service : `GET /api/health` → `{ "ok": true }` (sans compte).
 
-## Routes (84)
+## Routes (86)
 
 ### auth
 
@@ -115,6 +115,13 @@
 | POST | `/api/notifications/read-all` | Tout compte | V2-L6 | Tout marquer comme lu |
 | POST | `/api/notifications/push-token` | Tout compte | MOB-01 | Enregistrer le jeton push du telephone |
 | DELETE | `/api/notifications/push-token` | Tout compte | MOB-01 | Retirer le jeton push du telephone (deconnexion) |
+
+### errors
+
+| Méthode | Route | Accès | Ticket | Description |
+|---|---|---|---|---|
+| POST | `/api/errors/client` | Sans compte | ERR-01 | Signaler les echecs reseau vus par l appareil |
+| GET | `/api/errors` | ADMIN | ERR-01 | Journal des erreurs (par reference) |
 
 ### justifications
 

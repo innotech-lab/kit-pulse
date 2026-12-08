@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from '../../../db/lib.ts';
 import type { Ctx } from './core/context.ts';
 import { HttpError } from './core/errors.ts';
+import { logError, newRef } from './core/errorLog.ts';
+import { currentUser } from './core/session.ts';
 
 export async function createApp(ctx: Ctx) {
   const app = express();
@@ -24,6 +26,8 @@ export async function createApp(ctx: Ctx) {
   app.use('/api', express.json({ limit: '100kb' }));
   // Heure du serveur dans chaque reponse : le web et l'app l'affichent a la place de l'horloge de l'appareil.
   app.use('/api', (_req, res, next) => { res.set('X-Server-Time', String(ctx.now().getTime())); next(); });
+  // Référence de la requête : affichée dans la fenêtre d'erreur, retrouvée dans error_log.
+  app.use('/api', (_req, res, next) => { res.locals.ref = newRef(); res.set('X-Request-Ref', res.locals.ref); next(); });
   // App mobile : session prolongée à chaque utilisation (plus de reconnexion après 12 h).
   app.use('/api', (req, res, next) => { renewMobileSession(ctx, req, res); next(); });
   // Protection CSRF : cookie SameSite=Strict + en-tete impossible a poser depuis un formulaire tiers.
@@ -42,12 +46,22 @@ export async function createApp(ctx: Ctx) {
   app.use('/api', () => { throw new HttpError(404, 'NOT_FOUND', 'Route inconnue.'); });
   const dist = resolve(ROOT, 'apps/web/dist');
   if (existsSync(dist)) app.use(express.static(dist));
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof HttpError) { res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } }); return; }
-    const status = (err as { status?: number }).status;
-    if (status && status < 500) { res.status(status).json({ error: { code: 'BAD_REQUEST', message: 'Requete invalide.' } }); return; }
-    console.error(err);
-    res.status(500).json({ error: { code: 'INTERNAL', message: 'Erreur interne.' } });
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const ref: string = res.locals.ref ?? newRef();
+    let status: number, body: { code: string; message: string; details?: unknown };
+    if (err instanceof HttpError) { status = err.status; body = { code: err.code, message: err.message, details: err.details }; }
+    else {
+      const s = (err as { status?: number }).status;
+      if (s && s < 500) { status = s; body = { code: s === 413 ? 'TOO_LARGE' : 'BAD_REQUEST', message: s === 413 ? 'Envoi trop volumineux.' : 'Requete invalide.' }; }
+      else { console.error(`[${ref}]`, err); status = 500; body = { code: 'INTERNAL', message: 'Erreur interne.' }; }
+    }
+    // Une session simplement expirée n'est pas une panne : pas de bruit dans le journal.
+    if (!(status === 401 && req.method === 'GET')) {
+      let userId: number | null = null; try { userId = currentUser(ctx, req)?.id ?? null; } catch { /* session illisible */ }
+      const detail = status >= 500 && err instanceof Error ? err.stack ?? err.message : body.details === undefined ? null : JSON.stringify(body.details);
+      logError(ctx, { ref, source: 'server', userId, method: req.method, path: req.originalUrl.split('?')[0], status, code: body.code, message: body.message, detail, client: req.get('x-kitpulse-client') === 'mobile' ? `app ${req.get('user-agent') ?? ''}` : req.get('user-agent') ?? null, ip: req.ip ?? null });
+    }
+    res.status(status).json({ error: { ...body, ref } });
   });
   return app;
 }

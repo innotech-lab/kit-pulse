@@ -122,7 +122,7 @@ export function ErrorPopup({ text }: { text: string }) {
   return <Modal open={closed !== text} size="sm" title={view.title} onClose={() => setClosed(text)} footer={<Button onClick={() => setClosed(text)}>Compris</Button>}>
     <div className={`error-panel error-${view.kind}`} role="alert">
       <span className="error-panel-icon" aria-hidden="true"><Icon name={ERROR_ICON[view.kind]} size={22} /></span>
-      <div><p>{view.message}</p>{view.hint && <p className="error-panel-hint">{view.hint}</p>}</div>
+      <div><p>{view.message}</p>{view.hint && <p className="error-panel-hint">{view.hint}</p>}{view.reference && <p className="error-panel-ref" style={{ marginTop: 8, fontFamily: 'ui-monospace, monospace', fontSize: 12, opacity: 0.7, userSelect: 'all' }}>{view.reference}</p>}</div>
     </div>
   </Modal>;
 }

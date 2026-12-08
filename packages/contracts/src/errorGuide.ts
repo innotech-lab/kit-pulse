@@ -1,10 +1,19 @@
+import { siteTime } from './clock.ts';
 // Messages d'erreur clairs, partagés par le web et l'app : chaque erreur s'affiche dans une fenêtre avec un titre,
 // le message, et ce qu'il faut faire. Les pages continuent d'afficher un simple texte d'erreur : la fenêtre retrouve
 // le code d'origine grâce à rememberError(), appelé par l'appel API quand le serveur refuse.
 
 export type ErrorKind = 'network' | 'login' | 'session' | 'rights' | 'place' | 'punch' | 'input' | 'conflict' | 'server' | 'other';
-export interface ErrorInfo { code: string; status: number; message: string; details?: unknown }
-export interface ErrorView { kind: ErrorKind; title: string; message: string; hint: string | null }
+export interface ErrorInfo {
+  code: string; status: number; message: string; details?: unknown;
+  /** Référence à donner à l'administration : celle du serveur, ou une référence de l'appareil si le serveur n'a rien reçu. */
+  ref?: string; method?: string; path?: string; /** Heure (ISO, heure du serveur) */ at?: string;
+}
+export interface ErrorView {
+  kind: ErrorKind; title: string; message: string; hint: string | null;
+  /** Ligne technique, ex. « Réf. K7F3QA · OFFLINE · POST /presence/punch · 10:42:13 » ; null pour une erreur de saisie locale. */
+  reference: string | null;
+}
 
 /* ---------- Mémoire des dernières erreurs reçues (message affiché → code) ---------- */
 const recent = new Map<string, ErrorInfo>();
@@ -13,6 +22,27 @@ export function rememberError(info: ErrorInfo): void {
   if (recent.size > 30) recent.delete(recent.keys().next().value!);
 }
 export const lookupError = (message: string): ErrorInfo | null => recent.get(message) ?? null;
+
+/* ---------- Références et signalement des échecs réseau ---------- */
+const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Référence créée par l'appareil quand le serveur n'a pas répondu (préfixe L- pour « locale »). */
+export function localRef(): string { let r = 'L-'; for (let i = 0; i < 6; i++) r += REF_ALPHABET[Math.floor(Math.random() * REF_ALPHABET.length)]; return r; }
+export interface ClientErrorReport { ref: string; at: string; code: string; status: number; method?: string; path?: string; message?: string }
+const toReport: ClientErrorReport[] = [];
+/** Échec réseau à signaler au serveur dès que la connexion revient (POST /errors/client). */
+export function queueErrorReport(info: ErrorInfo): void {
+  if (!info.ref) return;
+  toReport.push({ ref: info.ref, at: info.at ?? new Date().toISOString(), code: info.code, status: info.status, method: info.method, path: info.path, message: info.message });
+  if (toReport.length > 20) toReport.shift();
+}
+export const takeErrorReports = (): ClientErrorReport[] => toReport.splice(0, toReport.length);
+/** Remet des signalements en file si leur envoi a échoué. */
+export function requeueErrorReports(list: ClientErrorReport[]): void { toReport.unshift(...list); toReport.splice(20); }
+function referenceOf(info: ErrorInfo): string | null {
+  if (info.status === -1 && !info.ref) return null; // erreur détectée sur l'appareil (champ vide…) : rien à remonter
+  const parts = [info.ref ? `Réf. ${info.ref}` : null, info.status > 0 ? `${info.code} ${info.status}` : info.code, info.method && info.path ? `${info.method} ${info.path}` : null, info.at ? siteTime(info.at, true) : null];
+  return parts.filter(Boolean).join(' · ');
+}
 
 /* ---------- Champs du formulaire, pour « Données invalides » ---------- */
 const FIELDS: Record<string, string> = {
@@ -74,21 +104,25 @@ const CATALOG: Record<string, Entry> = {
   INVALID_RANGE: { kind: 'input', title: 'Dates incorrectes', hint: 'La date de fin doit suivre la date de début.' },
   INVALID_SLOT: { kind: 'input', title: 'Créneau incorrect', hint: 'L’heure de fin doit suivre l’heure de début.' },
   NOT_FOUND: { kind: 'other', title: 'Introuvable', message: 'Cet élément n’existe plus ou a été supprimé.', hint: 'Actualisez la page.' },
+  TOO_LARGE: { kind: 'input', title: 'Envoi trop volumineux', message: 'Les données envoyées dépassent la taille permise.', hint: 'Réessayez ; si cela continue, donnez la référence ci-dessous à l’administration.' },
   NOT_IMPLEMENTED: { kind: 'server', title: 'Fonction pas encore disponible' },
 };
 
 /** Fenêtre à afficher pour une erreur : par son code (connu grâce à l'appel API), sinon par son seul message. */
 export function describeError(input: ErrorInfo | string): ErrorView {
   const info: ErrorInfo = typeof input === 'string' ? lookupError(input) ?? { code: 'LOCAL', status: -1, message: input } : input;
+  return { ...viewOf(info), reference: referenceOf(info) };
+}
+function viewOf(info: ErrorInfo): Omit<ErrorView, 'reference'> {
   const entry = CATALOG[info.code];
   if (info.code === 'INVALID_INPUT') {
     const fields = fieldsOf(info.details);
     return { kind: 'input', title: 'Informations à vérifier', message: fields.length ? `À compléter ou à corriger : ${fields.join(', ')}.` : 'Un champ est vide ou mal rempli.', hint: 'Corrigez puis envoyez de nouveau.' };
   }
   if (entry) return { kind: entry.kind, title: entry.title, message: entry.message ?? info.message, hint: entry.hint ?? null };
-  if (info.status === 0) return describeError({ ...info, code: 'OFFLINE' });
-  if (info.status >= 500) return { kind: 'server', title: 'Le serveur a rencontré un problème', message: 'L’action n’a pas pu aboutir.', hint: 'Réessayez dans un instant. Si cela continue, prévenez l’administration avec l’heure et la page.' };
-  if (info.status === 401) return describeError({ ...info, code: 'UNAUTHENTICATED' });
+  if (info.status === 0) return viewOf({ ...info, code: 'OFFLINE' });
+  if (info.status >= 500) return { kind: 'server', title: 'Le serveur a rencontré un problème', message: 'L’action n’a pas pu aboutir.', hint: 'Réessayez dans un instant. Si cela continue, donnez la référence ci-dessous à l’administration.' };
+  if (info.status === 401) return viewOf({ ...info, code: 'UNAUTHENTICATED' });
   if (info.status === 403) return { kind: 'rights', title: 'Action non autorisée', message: info.message, hint: null };
   if (info.status === 409) return { kind: 'conflict', title: 'Action impossible', message: info.message, hint: 'Actualisez la page puis réessayez.' };
   if (info.status === 400) return { kind: 'input', title: 'Informations à vérifier', message: info.message, hint: null };

@@ -1,11 +1,12 @@
 {
-  "schema": "8c8ef2298a43395ee1d85f69f7df1974258e0293e8361a0a5b1326e0b0851493",
-  "data": "099e5bea9dc5ddfcd3964e6f496bfc785dfd2858b57423d0a88fae4e112447ac",
+  "schema": "72eb4c2808ae595250fae482831bb3463a3bf95967834a49738075aa5d01905c",
+  "data": "b44a2585db33d8fd6cbf7404d7eae80c063fba74dfa87730f45f10574db9bed9",
   "rows": {
     "audit_log": 0,
     "availability": 7,
     "device_passkeys": 0,
     "devices": 0,
+    "error_log": 0,
     "events": 3,
     "face_requests": 0,
     "face_templates": 0,
@@ -17,7 +18,7 @@
     "punch_rejections": 0,
     "punches": 23,
     "push_tokens": 0,
-    "schema_migrations": 10,
+    "schema_migrations": 11,
     "settings": 4,
     "task_updates": 0,
     "tasks": 4,
