@@ -13,11 +13,14 @@ export function onSessionExpired(callback: (() => void) | undefined) { expired =
 export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let response: Response;
   const sentAt = Date.now();
+  const send = () => fetch(`${apiBase}/api${path}`, {
+    method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-KitPulse': '1', 'X-KitPulse-Client': 'mobile' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
   try {
-    response = await fetch(`${apiBase}/api${path}`, {
-      method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-KitPulse': '1', 'X-KitPulse-Client': 'mobile' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    // Android garde des connexions ouvertes que le réseau a pu couper en silence : la 1re requête échoue alors
+    // malgré une bonne connexion. Une seconde tentative, sur une connexion neuve, passe presque toujours.
+    try { response = await send(); } catch { await new Promise((r) => setTimeout(r, 700)); response = await send(); }
   } catch { const message = 'Serveur inaccessible. Vérifiez votre connexion.'; rememberError({ code: 'OFFLINE', status: 0, message }); throw new ApiError(0, 'OFFLINE', message); }
   // Heure du serveur : toutes les heures affichées en dépendent, pas de l'horloge du téléphone.
   noteServerTime(Number(response.headers.get(SERVER_TIME_HEADER)), sentAt);
