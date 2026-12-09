@@ -3,9 +3,10 @@
 import { describeError, siteLocalNow, type ErrorKind } from '@kit-pulse/contracts';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { FEEDBACK_MS, FeedbackIcon, LetterBurst, Spinner, type Feedback } from './feedback';
-import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
-import { FestiveBurst, FestiveCardBackground, FestiveProvider, LogoDecor, useFestive } from './festive';
+import { FestiveBurst, FestiveCardBackground, FestiveProvider, FestiveShine, LogoDecor, useFestive } from './festive';
+import { KitHubLogo, logoRatio } from './KitHubLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
@@ -53,10 +54,10 @@ export function Touch({ onPress, children, style, disabled, label, selected }: {
 
 /** Logo KiT Hub sur fond transparent : marque seule (arc + KiT + Hub) ou logo complet avec la signature. */
 export function Logo({ height = 36, full = false }: { height?: number; full?: boolean }) {
-  const width = height * (full ? 525 / 311 : 525 / 217);
+  const width = height * logoRatio(full);
   return <View style={{ height, width }}>
-    <Image source={full ? require('../assets/kithub-logo.png') : require('../assets/kithub-mark.png')} accessibilityLabel="KiT Hub" resizeMode="contain" style={{ height, width }} />
-    <LogoDecor height={full ? height * 0.62 : height} width={width} />
+    <KitHubLogo height={height} full={full} />
+    <LogoDecor width={width} full={full} />
   </View>;
 }
 
@@ -127,6 +128,7 @@ export function Button({ title, onPress, secondary = false, danger = false, ligh
     if (live.current) { setPhase('idle'); text.value = withTiming(1, { duration: 160, reduceMotion: ReduceMotion.System }); }
   }
   return <Touch disabled={disabled && phase === 'idle'} onPress={() => void press()} label={title} style={{ minHeight: height, borderRadius: height / 2, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: secondary ? 1.5 : 0, borderColor: c.line }}>
+    {!secondary && !light && !danger && <FestiveShine radius={height / 2} />}
     {/* Chargement : les lettres s'envolent et l'anneau tourne ; résultat : l'anneau devient V, croix, poubelle ou avion. */}
     {phase === 'busy' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}><View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View><Spinner color={fg} /></View> :
     phase === 'done' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}>{!failed && !secondary && <FestiveBurst />}{celebrate && <View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View>}<FeedbackIcon kind={failed ? 'reject' : feedback} color={fg} quick={!celebrate} /></View> :

@@ -1,68 +1,141 @@
-/* Thème de fête : les couleurs passent par les variables (posées par festive.tsx) ; ici, le décor et les animations. */
+/* Thèmes de fête : les couleurs passent par les variables (posées par festive.tsx) ; ici, le décor et les animations. */
 
-/* ---------- Neige, confettis, étoiles ---------- */
+/* ================= Particules sur toute la page ================= */
 .festive-sky { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
-.festive-sky span { position: absolute; top: -40px; border-radius: 50%; animation-name: festive-fall, festive-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
-.festive-sky span.flake { border-radius: 0; background-size: contain !important; background-repeat: no-repeat !important; animation-name: festive-fall-turn, festive-sway; }
-.festive-sky span.soft { background: #fff; border: 1px solid rgb(150 170 210 / 0.55); filter: blur(0.4px); opacity: 0.9; }
-.festive-sky.is-confetti span { border-radius: 2px; animation-name: festive-fall-spin, festive-sway; }
-.festive-sky.is-stars span { border-radius: 0; font-size: 12px; line-height: 1; opacity: 0.6; }
+.festive-sky > span { position: absolute; top: -40px; display: block; animation-name: festive-fall, festive-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+.festive-sky > span svg { display: block; width: 100%; height: 100%; }
+.festive-sky > span.shape { animation-name: festive-fall-turn, festive-sway; }
+.festive-sky > span.twinkle svg { animation: festive-twinkle 1.6s ease-in-out infinite alternate; }
+.festive-sky > span.soft { border-radius: 50%; background: #fff; border: 1px solid rgb(150 170 210 / 0.55); filter: blur(0.4px); opacity: 0.9; }
+.festive-sky > span.confetti { border-radius: 2px; background: var(--c); animation-name: festive-fall-spin, festive-sway; }
+.festive-sky > span.block { background: var(--c); border-radius: 1px; opacity: 0.85; animation-name: festive-fall-spin, festive-sway; }
+.festive-sky > span.block.tri { background: none; width: 0 !important; height: 0 !important; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--c); }
+.festive-sky > span.ember { top: auto; bottom: -20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px 3px color-mix(in srgb, var(--c) 60%, transparent); animation-name: festive-rise, festive-sway; }
 @keyframes festive-fall { to { transform: translateY(calc(100vh + 80px)); } }
-@keyframes festive-fall-turn { to { transform: translateY(calc(100vh + 80px)) rotate(200deg); } }
+@keyframes festive-fall-turn { to { transform: translateY(calc(100vh + 80px)) rotate(220deg); } }
 @keyframes festive-fall-spin { to { transform: translateY(calc(100vh + 80px)) rotate(900deg); } }
+@keyframes festive-rise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 0.9; } 80% { opacity: 0.6; } 100% { transform: translateY(calc(-60vh)); opacity: 0; } }
 @keyframes festive-sway { from { margin-left: calc(var(--sway) * -1); } to { margin-left: var(--sway); } }
+@keyframes festive-twinkle { from { opacity: 0.4; transform: scale(0.75) rotate(0deg); } to { opacity: 1; transform: scale(1.1) rotate(25deg); } }
 
-/* ---------- Ampoules (arc du logo, guirlande) ---------- */
-.bulbs { position: absolute; inset: 0; pointer-events: none; }
-.bulbs i { position: absolute; width: 7px; height: 9px; margin: -2px 0 0 -3.5px; border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 6px 2px color-mix(in srgb, var(--c) 70%, transparent); animation: bulb-glow 2.2s ease-in-out infinite alternate; }
-.bulbs i::before { content: ''; position: absolute; left: 1.5px; top: -3px; width: 4px; height: 3px; border-radius: 1px; background: #5b5670; }
-.logo-bulbs i { width: 5px; height: 7px; margin: -1px 0 0 -2.5px; }
-.bulbs.is-wave i { animation: bulb-wave 1.1s ease-out calc(var(--i) * 70ms) 1 both, bulb-glow 2.2s ease-in-out calc(1.1s + var(--i) * 70ms) infinite alternate; }
+/* ================= Logo paré ================= */
+.brand > .logo-box, .auth-logo-wrap { position: relative; display: inline-block; line-height: 0; width: fit-content; justify-self: start; }
+.logo-deco { position: absolute; inset: 0; pointer-events: none; }
+.logo-deco > i { position: absolute; display: block; transform: translate(-50%, -50%); }
+.logo-deco svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Ampoules (Noël) */
+.bulb { width: 7px; height: 9px; border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 6px 2px color-mix(in srgb, var(--c) 70%, transparent); animation: bulb-glow 2.2s ease-in-out infinite alternate; }
+.bulb::before { content: ''; position: absolute; left: 50%; top: -3px; width: 4px; height: 3px; margin-left: -2px; border-radius: 1px; background: #5b5670; }
+.logo-deco .bulb { width: 5px; height: 7px; transform: translate(-50%, -20%); }
+.is-wave .bulb { animation: bulb-wave 1.1s ease-out calc(var(--i) * 70ms) 1 both, bulb-glow 2.2s ease-in-out calc(1.1s + var(--i) * 70ms) infinite alternate; }
 @keyframes bulb-glow { from { opacity: 0.55; box-shadow: 0 0 3px 1px color-mix(in srgb, var(--c) 50%, transparent); } to { opacity: 1; box-shadow: 0 0 10px 3px color-mix(in srgb, var(--c) 80%, transparent); } }
-@keyframes bulb-wave { 0% { opacity: 0.15; transform: scale(0.8); } 35% { opacity: 1; transform: scale(1.5); box-shadow: 0 0 16px 6px var(--c); } 100% { opacity: 0.7; transform: scale(1); } }
+@keyframes bulb-wave { 0% { opacity: 0.15; scale: 0.8; } 35% { opacity: 1; scale: 1.5; box-shadow: 0 0 16px 6px var(--c); } 100% { opacity: 0.7; scale: 1; } }
+/* Étincelles (Jour de l'an) */
+.logo-deco .spark { aspect-ratio: 1; animation: spark-flash 1.4s ease-in-out infinite alternate; filter: drop-shadow(0 0 3px #f6e7b0); }
+.is-wave .spark { animation: spark-burst 0.9s ease-out calc(var(--i) * 60ms) 1 both, spark-flash 1.4s ease-in-out calc(0.9s + var(--i) * 60ms) infinite alternate; }
+@keyframes spark-flash { from { opacity: 0.25; scale: 0.5; rotate: 0deg; } to { opacity: 1; scale: 1.15; rotate: 45deg; } }
+@keyframes spark-burst { 0% { scale: 0.3; opacity: 0.3; } 40% { scale: 2.2; opacity: 1; } 100% { scale: 1; opacity: 0.8; } }
+/* Douze étoiles (Assomption) */
+.logo-deco .star12 { width: 6.5%; aspect-ratio: 1; filter: drop-shadow(0 0 2px rgb(201 162 39 / 0.8)); animation: star-pulse 3s ease-in-out infinite; }
+.is-wave .star12 { animation: spark-burst 0.8s ease-out calc(var(--i) * 70ms) 1 both, star-pulse 3s ease-in-out infinite; }
+@keyframes star-pulse { 0%, 100% { opacity: 0.75; scale: 0.9; } 50% { opacity: 1; scale: 1.1; } }
+/* Flamme sur le point du i (Toussaint) */
+.logo-deco .flame { width: 9%; aspect-ratio: 1; transform: translate(-50%, -78%); transform-origin: 50% 100%; filter: drop-shadow(0 0 4px #ffb347); animation: flame-flicker 0.18s ease-in-out infinite alternate, flame-sway 2.4s ease-in-out infinite alternate; }
+@keyframes flame-flicker { from { scale: 1 1; opacity: 0.92; } to { scale: 0.94 1.06; opacity: 1; } }
+@keyframes flame-sway { from { rotate: -4deg; } to { rotate: 4deg; } }
+/* Croissant (Aïd) */
+.logo-deco .crescent { width: 15%; aspect-ratio: 1; filter: drop-shadow(0 0 4px rgb(242 207 107 / 0.7)); animation: crescent-glow 3s ease-in-out infinite alternate; }
+@keyframes crescent-glow { from { opacity: 0.85; } to { opacity: 1; filter: drop-shadow(0 0 8px rgb(242 207 107 / 0.9)); } }
+/* Engrenage (Fête du Travail) */
+.logo-deco .gear { width: 13%; aspect-ratio: 1; animation: gear-turn 9s linear infinite; }
+.is-wave .gear { animation-duration: 1.2s; }
+@keyframes gear-turn { to { rotate: 360deg; } }
 
-/* ---------- Logo paré ---------- */
-.brand > .logo-box, .auth-logo-wrap { position: relative; display: inline-block; line-height: 0; }
-.logo-decor { position: absolute; pointer-events: none; }
-.logo-decor.is-sparkle { animation: festive-twinkle 1.8s ease-in-out infinite alternate; }
-.logo-decor.is-garland { left: 0; top: -26%; width: 100%; height: 36%; }
-@keyframes festive-twinkle { from { opacity: 0.45; transform: scale(0.8) rotate(0deg); } to { opacity: 1; transform: scale(1.1) rotate(20deg); } }
-
-/* ---------- Bandeau de nuit étoilée (haut des pages) ---------- */
-.festive-banner { position: relative; overflow: hidden; margin: 0 0 var(--s-6); padding: 38px var(--s-6) 30px; border-radius: var(--r-panel); background: radial-gradient(120% 140% at 80% 0%, #3d2a9a 0%, transparent 55%), linear-gradient(135deg, var(--festive-hero-a), var(--festive-hero-b)); color: #fff; }
-.festive-banner p { position: relative; z-index: 2; margin: 0; display: flex; align-items: center; gap: 10px; font: 600 var(--t-xl)/1.2 var(--font-display); letter-spacing: -0.01em; text-shadow: 0 1px 12px rgb(0 0 0 / 0.35); }
-.festive-banner .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0.6; animation: star-twinkle 3s ease-in-out infinite alternate; }
-.festive-banner .star.big { width: 3px; height: 3px; background: #f4c542; box-shadow: 0 0 6px #f4c542; }
+/* ================= Bandeau du haut ================= */
+.festive-banner { position: relative; overflow: hidden; margin: 0 0 var(--s-6); padding: 40px var(--s-6) 30px; min-height: 108px; border-radius: var(--r-panel); background: radial-gradient(120% 140% at 80% 0%, color-mix(in srgb, var(--festive-hero-a) 70%, #fff 12%) 0%, transparent 55%), linear-gradient(135deg, var(--festive-hero-a), var(--festive-hero-b)); color: #fff; isolation: isolate; }
+.festive-banner > p { position: relative; z-index: 3; margin: 0; max-width: 70%; font: 600 var(--t-xl)/1.25 var(--font-display); letter-spacing: -0.01em; text-shadow: 0 1px 12px rgb(0 0 0 / 0.35); }
+.festive-banner > span, .festive-banner > svg, .festive-banner > div { position: absolute; pointer-events: none; }
+.star { width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0.6; animation: star-twinkle 3s ease-in-out infinite alternate; }
+.star.big { width: 3px; height: 3px; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 @keyframes star-twinkle { from { opacity: 0.2; } to { opacity: 1; } }
-.festive-banner .moon { position: absolute; right: 7%; top: 30%; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset -9px 6px 0 0 #fff6d6; transform: rotate(-20deg); filter: drop-shadow(0 0 10px rgb(255 246 214 / 0.45)); }
-.festive-banner .garland { position: absolute; left: 0; top: 0; width: 100%; height: 34px; }
-.festive-banner .garland-bulbs { height: 34px; bottom: auto; }
-.festive-banner .snowcap { position: absolute; left: 0; bottom: -1px; width: 100%; height: 12px; }
-.festive-banner:not(.is-noel) { padding-top: var(--s-5); }
+.festive-banner .moon { right: 7%; top: 30%; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset -9px 6px 0 0 #fff6d6; transform: rotate(-20deg); filter: drop-shadow(0 0 10px rgb(255 246 214 / 0.45)); }
+.festive-banner .snowcap { left: 0; bottom: -1px; width: 100%; height: 12px; }
+.garland-wire { left: 0; top: 0; width: 100%; height: 34px; position: absolute; }
+.garland-bulbs { position: absolute; inset: 0 0 auto; height: 34px; }
+.garland-bulbs .bulb { position: absolute; margin: -2px 0 0 -3.5px; }
+.streamers { position: absolute; left: 0; top: 0; width: 100%; height: 44px; }
+.garland-lanterns { position: absolute; inset: 0 0 auto; height: 70px; }
+.garland-lanterns .lantern { position: absolute; top: 0; width: 18px; transform-origin: 50% 0; animation: swing 3.2s ease-in-out infinite alternate; }
+.garland-lanterns .lantern::before { content: ''; display: block; margin: 0 auto; width: 1px; height: var(--len); background: rgb(255 255 255 / 0.5); }
+.garland-lanterns .lantern svg { display: block; width: 18px; height: 27px; filter: drop-shadow(0 0 6px rgb(255 214 120 / 0.75)); }
+@keyframes swing { from { rotate: -6deg; } to { rotate: 6deg; } }
 
-/* ---------- Carte de pointage (Noël) : neige sur le bord, boules ---------- */
+/* Feux d'artifice */
+.firework { position: absolute; width: 0; height: 0; }
+.firework i { position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px 1px var(--c); opacity: 0; animation: firework 3.3s ease-out var(--d) infinite; }
+@keyframes firework { 0% { opacity: 0; transform: rotate(var(--a)) translateX(0) scale(0.5); } 8% { opacity: 1; } 55% { opacity: 0.9; transform: rotate(var(--a)) translateX(46px) translateY(6px) scale(1); } 75%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(54px) translateY(18px) scale(0.6); } }
+
+/* Engrenages et plan */
+.blueprint { inset: 0; background-image: linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px); background-size: 22px 22px; }
+.gear-a, .gear-b, .gear-c { line-height: 0; }
+.gear-a svg, .gear-b svg, .gear-c svg { width: 100%; height: 100%; }
+.festive-banner .gear-a { right: 8%; top: -24px; width: 120px; height: 120px; animation: gear-turn 26s linear infinite; }
+.festive-banner .gear-b { right: calc(8% + 96px); top: 46px; width: 66px; height: 66px; opacity: 0.85; animation: gear-turn 14s linear infinite reverse; }
+.festive-banner .gear-c { right: 30%; bottom: -40px; width: 90px; height: 90px; animation: gear-turn 20s linear infinite; }
+
+/* Lumière et nuages */
+.rays { inset: -60% -10% auto; height: 220%; background: repeating-conic-gradient(from 0deg at 50% 0%, rgb(255 255 255 / 0.09) 0deg 6deg, transparent 6deg 16deg); mask-image: radial-gradient(70% 80% at 50% 0%, #000 30%, transparent 75%); animation: rays-turn 40s linear infinite; transform-origin: 50% 0%; }
+@keyframes rays-turn { from { rotate: -8deg; } to { rotate: 8deg; } }
+.festive-banner.scene-rays .rays { animation-direction: alternate; animation-duration: 18s; animation-timing-function: ease-in-out; }
+.halo { left: 50%; top: -60px; width: 220px; height: 140px; margin-left: -110px; border-radius: 50%; background: radial-gradient(rgb(255 248 220 / 0.55), transparent 70%); }
+.clouds { left: 0; bottom: -4px; width: 100%; height: 40px; fill: rgb(255 255 255 / 0.22); }
+
+/* Bougies */
+.candle-glow { right: 0; bottom: -40px; width: 380px; height: 200px; background: radial-gradient(closest-side, rgb(255 190 90 / 0.28), transparent); }
+.candles { right: 6%; bottom: 0; display: flex; align-items: flex-end; gap: 14px; }
+.candle { position: relative; display: block; width: 12px; height: var(--h); border-radius: 3px 3px 0 0; background: linear-gradient(90deg, #efe6d8, #fffaf0 45%, #d9cdb8); }
+.candle .wick { position: absolute; left: 50%; bottom: 100%; width: 16px; height: 22px; margin-left: -8px; transform-origin: 50% 100%; filter: drop-shadow(0 0 6px #ffb347); animation: flame-flicker 0.16s ease-in-out infinite alternate, flame-sway 2.2s ease-in-out infinite alternate; animation-delay: inherit; }
+.candle .wick svg { width: 100%; height: 100%; display: block; }
+
+/* Croissant de lune, motif géométrique */
+.moon-crescent { right: 7%; top: 18%; width: 46px; height: 46px; filter: drop-shadow(0 0 10px rgb(255 236 170 / 0.5)); }
+.moon-crescent svg { width: 100%; height: 100%; }
+.arabesque { inset: 0; background-image: var(--pat); background-size: 34px 34px; opacity: 0.32; mask-image: linear-gradient(90deg, transparent 20%, #000 75%); }
+
+/* ================= Carte de pointage (fond clair) ================= */
 .punch-hero { position: relative; }
 .hero-decor { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
-.hero-decor .snowcap-top { position: absolute; left: 0; top: 0; width: 100%; height: 14px; filter: drop-shadow(0 2px 2px rgb(120 140 190 / 0.25)); }
-.hero-decor .bauble { position: absolute; top: 0; width: 22px; transform-origin: 50% 0; animation: bauble-swing 3.4s ease-in-out infinite alternate; }
-.hero-decor .bauble::before { content: ''; display: block; margin: 0 auto; width: 1px; height: var(--len); background: rgb(120 110 160 / 0.5); }
-.hero-decor .bauble::after { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; border-top: 4px solid #d9a521; background: radial-gradient(circle at 35% 35%, #fff 0, var(--c) 35%, color-mix(in srgb, var(--c) 75%, #000) 100%); box-shadow: 0 3px 8px rgb(0 0 0 / 0.18); }
-@keyframes bauble-swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.hero-decor > span, .hero-decor > svg, .hero-decor > div { position: absolute; }
+.hero-decor .snowcap-top { left: 0; top: 0; width: 100%; height: 14px; filter: drop-shadow(0 2px 2px rgb(120 140 190 / 0.25)); }
+.bauble { top: 0; width: 22px; transform-origin: 50% 0; animation: swing 3.4s ease-in-out infinite alternate; }
+.bauble::before { content: ''; display: block; margin: 0 auto; width: 1px; height: var(--len); background: rgb(120 110 160 / 0.5); }
+.bauble::after { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; border-top: 4px solid #d9a521; background: radial-gradient(circle at 35% 35%, #fff 0, var(--c) 35%, color-mix(in srgb, var(--c) 75%, #000) 100%); box-shadow: 0 3px 8px rgb(0 0 0 / 0.18); }
+.festive-banner .bauble { position: absolute; }
+.hero-decor .gear-a { right: -30px; bottom: -30px; width: 130px; height: 130px; opacity: 0.18; animation: gear-turn 30s linear infinite; }
+.hero-decor .gear-b { right: 84px; bottom: -22px; width: 62px; height: 62px; opacity: 0.35; animation: gear-turn 16s linear infinite reverse; }
+.hero-decor .rays { inset: -40% -20% auto 30%; height: 200%; background: repeating-conic-gradient(from 0deg at 80% 0%, color-mix(in srgb, var(--accent) 9%, transparent) 0deg 6deg, transparent 6deg 16deg); mask-image: radial-gradient(60% 70% at 80% 0%, #000 20%, transparent 75%); }
+.hero-decor .candles { right: 4%; }
+.hero-decor .candle { background: linear-gradient(90deg, #e6dccb, #fffaf0 45%, #d3c6af); }
+.hero-decor .garland-lanterns { left: 55%; right: 0; }
+.hero-decor .garland-lanterns .lantern::before { background: rgb(80 80 90 / 0.35); }
+.hero-decor .arabesque { left: 45%; opacity: 0.4; }
+.hero-decor .firework i { box-shadow: none; }
 
-/* ---------- Boutons principaux : liseré doré et reflet ---------- */
-[data-festive] .btn:not(.btn-secondary):not(.btn-ghost):not(.btn-danger) { background-image: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 45%, transparent 60%); background-size: 250% 100%; animation: festive-shine 4.5s ease-in-out infinite; }
-[data-festive='noel'] .btn:not(.btn-secondary):not(.btn-ghost):not(.btn-danger) { box-shadow: inset 0 0 0 1px rgb(244 197 66 / 0.55), 0 2px 10px rgb(75 47 192 / 0.25); }
+/* ================= Boutons principaux : reflet (fêtes joyeuses), liseré doré ================= */
+[data-festive-shine] .btn:not(.btn-secondary):not(.btn-ghost):not(.btn-danger) { background-image: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 45%, transparent 60%); background-size: 250% 100%; animation: festive-shine 4.5s ease-in-out infinite; }
+[data-festive] .btn:not(.btn-secondary):not(.btn-ghost):not(.btn-danger) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-2) 55%, transparent), 0 2px 10px color-mix(in srgb, var(--accent) 25%, transparent); }
 @keyframes festive-shine { 0%, 55% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
 
-/* ---------- Message (page de connexion) ---------- */
-.festive-greeting { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: 600 var(--t-sm)/1.3 var(--font); width: fit-content; border: 1px solid var(--accent-2); }
+/* ================= Message (page de connexion) ================= */
+.festive-greeting { margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: 600 var(--t-sm)/1.3 var(--font); width: fit-content; border: 1px solid color-mix(in srgb, var(--accent-2) 60%, transparent); }
 
-/* ---------- Éclat au pointage ---------- */
+/* ================= Éclat au pointage ================= */
 .festive-burst { position: fixed; z-index: 60; pointer-events: none; }
 .festive-burst i { position: absolute; width: 7px; height: 11px; border-radius: 2px; animation: festive-burst 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
 @keyframes festive-burst { from { transform: translate(-50%, -50%); opacity: 1; } to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 40px)) rotate(var(--r)); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .festive-sky { display: none; }
-  [data-festive] .btn, .logo-decor.is-sparkle, .bulbs i, .festive-banner .star, .hero-decor .bauble { animation: none !important; }
+  .festive-banner *, .hero-decor *, .logo-deco *, [data-festive] .btn { animation: none !important; }
+  .firework i { opacity: 0.8 !important; transform: rotate(var(--a)) translateX(40px) !important; }
 }

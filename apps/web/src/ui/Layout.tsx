@@ -7,6 +7,7 @@ import { NotificationPeek } from './NotificationPeek.tsx';
 import { NotificationsProvider, useNotifications } from './notificationsStore.tsx';
 import { InstallApp, InstallProposal } from './InstallApp.tsx';
 import { FestiveBanner, LogoDecor } from './festive.tsx';
+import { KitHubLogo } from './KitHubLogo.tsx';
 
 interface Props { user: User; items: { path: string; label: string }[]; active: string; onLogout: () => Promise<void>; children: ReactNode }
 const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave', recap: 'attendance' };
@@ -32,7 +33,7 @@ function Shell({ user, items, active, onLogout, children }: Props) {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand"><span className="logo-box"><img src="/kithub.png" alt="KiT Hub" /><LogoDecor /></span><span className="brand-name">Pulse</span></div>
+        <div className="brand"><span className="logo-box"><KitHubLogo full={false} /><LogoDecor full={false} /></span><span className="brand-name">Pulse</span></div>
         <nav aria-label="Menu principal">
           {groups.map((g) => <div key={g.label}>
             <div className="nav-label">{g.label}</div>

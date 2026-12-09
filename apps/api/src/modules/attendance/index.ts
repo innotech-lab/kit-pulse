@@ -58,8 +58,10 @@ export default function attendanceModule(ctx: Ctx) {
   const festive = () => {
     const mode = festiveMode(), day = localParts(ctx.now(), ctx.config.timezone).date;
     if (mode === 'off') return { mode, theme: null };
-    if (mode !== 'auto') return { mode, theme: festiveTheme(mode) };
-    const holidays = ctx.db.prepare('SELECT date, label FROM holidays WHERE date = ?').all(day) as { date: string; label: string }[];
+    if (mode !== 'auto') return { mode, theme: festiveTheme(mode, day) };
+    // Jours fériés autour du jour : un Aïd enregistré par l'admin prime sur le calcul lunaire.
+    const near = (n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const holidays = ctx.db.prepare('SELECT date, label FROM holidays WHERE date BETWEEN ? AND ?').all(near(-3), near(3)) as { date: string; label: string }[];
     return { mode, theme: festiveFor(day, holidays) };
   };
   route('get', '/festive', festive);

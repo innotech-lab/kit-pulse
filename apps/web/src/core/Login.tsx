@@ -1,4 +1,5 @@
 import { FestiveGreeting, LogoDecor } from '../ui/festive.tsx';
+import { KitHubLogo } from '../ui/KitHubLogo.tsx';
 // Alain (logique), Francis (validation visuelle).
 // Ecran de connexion : a gauche l'horloge de pointage du KiT Hub (heure, etat de la journee, frise reelle),
 // a droite le formulaire. Les horaires et la tolerance viennent de la base.
@@ -85,7 +86,7 @@ export function Login() {
 
       <section className="auth-panel">
         <div className="auth-form">
-          <span className="auth-logo-wrap"><img src="/kithub.png" alt="KiT Hub" className="auth-logo" /><LogoDecor /></span>
+          <span className="auth-logo-wrap"><KitHubLogo className="auth-logo" /><LogoDecor /></span>
           <FestiveGreeting />
           <div className="auth-title">
             <h1>Connexion</h1>

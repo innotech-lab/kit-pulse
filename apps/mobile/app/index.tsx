@@ -21,7 +21,7 @@ import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel'
 import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
 import { Avatar, Button, Card, ErrorText, IconButton, ListItem, Logo, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
-import { FestiveGarland, FestiveGreeting, FestiveSky, useFestive } from '../src/festive';
+import { FestiveBanner, FestiveSky, useFestive } from '../src/festive';
 import { PermissionsGate } from '../src/Permissions';
 import { startOfflineSync } from '../src/offlineQueue';
 import { AppVersion } from '../src/UpdateBanner';
@@ -127,8 +127,7 @@ function Home() {
       <View style={{ flex: 1, alignItems: 'center' }}>{festive && <Logo height={30} />}</View>
       <IconButton icon="bell" label="Notifications" badge={unread} onPress={() => setBell(true)} />
     </View>
-    <FestiveGarland />
-    <FestiveGreeting />
+    <FestiveBanner />
     <ListItem style={{ flex: 1 }} key={current} index={0}>{content}</ListItem>
     <FestiveSky />
     <ErrorText text={logoutError} />
@@ -140,7 +139,7 @@ function Home() {
     {/* Fiche profil : nom, équipe, autres pages, déconnexion */}
     <Sheet visible={profile} title="Mon compte" onClose={() => setProfile(false)}>
       <Card tone="accent" style={{ alignItems: 'center', paddingVertical: 26, gap: 10, overflow: 'hidden' }}>
-        <View pointerEvents="none" style={{ position: 'absolute', right: -50, top: -60, width: 180, height: 180, borderRadius: 90, borderWidth: 24, borderColor: 'rgba(255,255,255,0.10)' }} />
+        {!festive && <View pointerEvents="none" style={{ position: 'absolute', right: -50, top: -60, width: 180, height: 180, borderRadius: 90, borderWidth: 24, borderColor: 'rgba(255,255,255,0.10)' }} />}
         <Avatar name={user.fullName} size={76} onDark />
         <View style={{ alignItems: 'center', gap: 2 }}><Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{user.fullName}</Text><Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14 }}>{user.jobTitle ?? roles[user.role]}</Text></View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>

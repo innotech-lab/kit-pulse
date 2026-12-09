@@ -13,6 +13,7 @@ import { clearRefused, saveOfflinePunch, watchOffline, type PendingPunch, type R
 import { proveDevice } from './device';
 import { ArrivalCamera } from './ArrivalCamera';
 import { Icon } from './icons';
+import { useFestive } from './festive';
 import { Avatar, Button, Card, Clock, ErrorText, IconButton, Label, ListItem, Loading, Notice, Pill, Stat, Title, useTheme } from './ui';
 import { duration, isoDay, shiftDate, time } from './time';
 
@@ -35,7 +36,7 @@ async function locate(): Promise<{ geo: { lat: number; lng: number; accuracy: nu
 }
 
 export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => void; onJustify?: (kind: 'LATE', date: string) => void }) {
-  const c = useTheme(), insets = useSafeAreaInsets();
+  const c = useTheme(), insets = useSafeAreaInsets(), festive = !!useFestive();
   const [loadedToday, setToday] = useState<Today | null>(null), [week, setWeek] = useState<AttendanceDay[]>([]);
   const [clock, setClock] = useState(() => serverNow()), [refreshing, setRefreshing] = useState(false);
   const [schedule, setSchedule] = useState<{ weekday: number; startTime: string; endTime: string; graceMinutes?: number }[]>([]);
@@ -134,8 +135,10 @@ export function Punch({ user, onFace, onJustify }: { user: User; onFace?: () => 
   return <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 130, gap: 18, width: '100%', maxWidth: 520, alignSelf: 'center' }} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl tintColor={c.accent} colors={[c.accent]} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} />}>
 
     <ListItem index={1}><Card tone="accent" style={{ padding: 22, gap: 18, overflow: 'hidden' }}>
-      <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 220, height: 220, borderRadius: 110, borderWidth: 28, borderColor: 'rgba(255,255,255,0.10)' }} />
-      <View pointerEvents="none" style={{ position: 'absolute', right: 30, bottom: -90, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+      {!festive && <>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 220, height: 220, borderRadius: 110, borderWidth: 28, borderColor: 'rgba(255,255,255,0.10)' }} />
+        <View pointerEvents="none" style={{ position: 'absolute', right: 30, bottom: -90, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+      </>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: today?.next === 'OUT' ? c.cyan : 'rgba(255,255,255,0.7)' }} /><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{state || 'Chargement'}</Text></View>
         <View style={{ flex: 1 }} />

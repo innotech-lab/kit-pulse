@@ -1,4 +1,4 @@
-import { FestiveGreeting, FestiveSky } from './festive';
+import { FestiveBackdrop, FestiveGarland, FestiveGreeting, FestiveSky } from './festive';
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,7 +47,7 @@ export function SignIn() {
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.surface }}>
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={{ flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-        <ListItem index={0} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 20 }}><Logo full height={96} /><View style={{ marginTop: 14 }}><FestiveGreeting /></View></ListItem>
+        <ListItem index={0} style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 20 }}><FestiveBackdrop /><Logo full height={96} /><View style={{ marginTop: 14 }}><FestiveGreeting /></View></ListItem>
         <ListItem index={1} style={{ alignItems: 'center', paddingBottom: 24 }}><Clock size={68} /></ListItem>
         <ListItem index={2} style={{ gap: 6, marginBottom: 24 }}>
           <Text accessibilityRole="header" style={{ color: c.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.6 }}>Bon retour</Text>
@@ -67,6 +67,7 @@ export function SignIn() {
         </ListItem>
       </View>
     </ScrollView>
+    <View pointerEvents="none" style={{ position: 'absolute', top: insets.top, left: 0, right: 0 }}><FestiveGarland /></View>
     <FestiveSky />
   </KeyboardAvoidingView>;
 }
