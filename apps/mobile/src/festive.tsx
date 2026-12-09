@@ -14,6 +14,10 @@ import { api } from './api';
 const FestiveContext = createContext<Festive | null>(null);
 export const useFestive = () => useContext(FestiveContext);
 
+const reloaders = new Set<() => void>();
+/** Recharge le thème tout de suite (après un changement dans l'administration). */
+export function refreshFestive() { reloaders.forEach((l) => l()); }
+
 /** Charge la fête du jour au démarrage et à chaque retour dans l'app. */
 export function FestiveProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Festive | null>(null);
@@ -22,7 +26,8 @@ export function FestiveProvider({ children }: { children: ReactNode }) {
     const load = () => api<{ theme: Festive | null }>('GET', '/attendance/festive').then((r) => { if (live) setTheme(r.theme ?? null); }).catch(() => { /* sans réseau : thème habituel */ });
     load();
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') load(); });
-    return () => { live = false; sub.remove(); };
+    reloaders.add(load);
+    return () => { live = false; sub.remove(); reloaders.delete(load); };
   }, []);
   return <FestiveContext.Provider value={theme}>{children}</FestiveContext.Provider>;
 }
@@ -424,7 +429,7 @@ export function FestiveCardBackground() {
 }
 
 /* ================= Bandeau de fête (accueil, comme sur le web) ================= */
-function ThemeIcon({ theme, size, color }: { theme: Festive; size: number; color: string }) {
+export function ThemeIcon({ theme, size, color }: { theme: Festive; size: number; color: string }) {
   switch (theme.logo) {
     case 'bulbs': return <Svg width={size} height={size} viewBox="0 0 24 24"><Path d={FLAKE_PATH} stroke={color} strokeWidth={2} strokeLinecap="round" fill="none" /></Svg>;
     case 'sparklers': return <Shape d={SPARKLE_PATH} size={size} fill={color} />;

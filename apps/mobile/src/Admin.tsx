@@ -1,16 +1,17 @@
 // Administration (compte administrateur) : mêmes fonctions que la page web.
 // Comptes (créer, modifier, domaine e-mail, visage, mot de passe temporaire, activer/désactiver), appareils (détail,
-// approuver, révoquer), jours fériés (année, ajout) et horaires (jours, heures, tolérance, règles).
+// approuver, révoquer), thème de fête et jours fériés (année, ajout) et horaires (jours, heures, tolérance, règles).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Share, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Crypto from 'expo-crypto';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
-import { siteFormat, siteLocalNow, type FaceStatus, type Role, type User, type WebDevice, type WebDeviceDetail } from '@kit-pulse/contracts';
+import { FESTIVE_IDS, festiveTheme, serverNow, siteDay, siteFormat, siteLocalNow, type Festive, type FestiveMode, type FaceStatus, type Role, type User, type WebDevice, type WebDeviceDetail } from '@kit-pulse/contracts';
 import { api } from './api';
 import { Icon } from './icons';
 import { FaceEnroll } from './FaceEnroll';
+import { refreshFestive, ThemeIcon } from './festive';
 import { ask } from './feedback';
 import { Avatar, Button, Card, Chips, Empty, ErrorText, Input, ListItem, Loading, Notice, Pill, Row, Screen, Segmented, Sheet, useTheme } from './ui';
 
@@ -31,9 +32,9 @@ function temporaryPassword() {
 
 export function Admin() {
   const [tab, setTab] = useState<Tab>('accounts');
-  return <Screen title="Administration" subtitle="Comptes, appareils, jours fériés et horaires">
-    <Segmented items={[{ id: 'accounts', label: 'Comptes' }, { id: 'devices', label: 'Appareils' }, { id: 'holidays', label: 'Fériés' }, { id: 'schedule', label: 'Horaires' }]} value={tab} onChange={setTab} />
-    {tab === 'accounts' ? <Accounts /> : tab === 'devices' ? <Devices /> : tab === 'holidays' ? <Holidays /> : <Schedule />}
+  return <Screen title="Administration" subtitle="Comptes, appareils, fêtes, jours fériés et horaires">
+    <Segmented items={[{ id: 'accounts', label: 'Comptes' }, { id: 'devices', label: 'Appareils' }, { id: 'holidays', label: 'Fêtes' }, { id: 'schedule', label: 'Horaires' }]} value={tab} onChange={setTab} />
+    {tab === 'accounts' ? <Accounts /> : tab === 'devices' ? <Devices /> : tab === 'holidays' ? <><FestiveSettings /><Holidays /></> : <Schedule />}
   </Screen>;
 }
 
@@ -235,6 +236,44 @@ function Devices() {
 }
 
 /* ---------------- Jours fériés ---------------- */
+/* ---------------- Thème de fête ---------------- */
+const FESTIVE_LABELS: Record<FestiveMode, string> = { auto: 'Automatique', off: 'Désactivé', noel: 'Noël', 'nouvel-an': 'Jour de l’an', travail: 'Fête du Travail', assomption: 'Assomption', toussaint: 'Toussaint', 'aid-fitr': 'Aïd el-Fitr', 'aid-adha': 'Aïd el-Adha' };
+const FESTIVE_DATES: Partial<Record<FestiveMode, string>> = { auto: 'Selon le calendrier', off: 'Aucun thème', noel: '20–26 déc.', 'nouvel-an': '30 déc.–2 janv.', travail: '30 avr.–1er mai', assomption: '14–15 août', toussaint: '31 oct.–2 nov.', 'aid-fitr': 'Calcul lunaire', 'aid-adha': 'Calcul lunaire' };
+/** Thème de fête : automatique (selon les dates), désactivé, ou une fête affichée tout de suite pour tout le monde (aperçu). */
+function FestiveSettings() {
+  const c = useTheme(), today = siteDay(serverNow());
+  const [mode, setMode] = useState<FestiveMode | null>(null), [active, setActive] = useState<Festive | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  useEffect(() => { api<{ mode: FestiveMode; theme: Festive | null }>('GET', '/attendance/festive').then((r) => { setMode(r.mode); setActive(r.theme); }).catch((e: Error) => setError(e.message)); }, []);
+  async function choose(next: FestiveMode) {
+    if (busy || next === mode) return;
+    const what = next === 'auto' ? 'Les thèmes s’afficheront seuls aux dates des fêtes, pour tout le monde (web et app).' : next === 'off' ? 'Plus aucun thème de fête, même aux dates des fêtes, pour tout le monde.' : `Le thème « ${FESTIVE_LABELS[next]} » s’affiche tout de suite pour tout le monde (web et app), jusqu’à ce que vous changiez ce réglage.`;
+    if (!(await ask(FESTIVE_LABELS[next], what, 'Appliquer'))) return;
+    setBusy(true); setError('');
+    try { const r = await api<{ mode: FestiveMode; theme: Festive | null }>('PUT', '/attendance/festive', { mode: next }); setMode(r.mode); setActive(r.theme); refreshFestive(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); }
+    finally { setBusy(false); }
+  }
+  const Tile = ({ m }: { m: FestiveMode }) => {
+    const theme = m === 'auto' || m === 'off' ? null : festiveTheme(m, today), on = mode === m;
+    return <Pressable accessibilityRole="radio" accessibilityState={{ selected: on, disabled: busy }} accessibilityLabel={FESTIVE_LABELS[m]} disabled={busy || mode === null} onPress={() => void choose(m)}
+      style={{ width: '48.5%', borderRadius: 16, overflow: 'hidden', borderWidth: 2, borderColor: on ? c.accent : c.line, backgroundColor: c.surface }}>
+      <View style={{ height: 46, backgroundColor: theme ? theme.colors.hero[0] : c.sunken, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
+        {theme ? <><View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '45%', backgroundColor: theme.colors.hero[1], opacity: 0.7 }} /><ThemeIcon theme={theme} size={20} color={theme.colors.accent2} /></> : <Icon name={m === 'auto' ? 'calendar' : 'x'} size={18} color={c.text2} />}
+      </View>
+      <View style={{ paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flex: 1 }}><Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>{FESTIVE_LABELS[m]}</Text><Text style={{ color: c.muted, fontSize: 11 }} numberOfLines={1}>{FESTIVE_DATES[m]}</Text></View>
+        {on && <Icon name="check-circle" size={18} color={c.accent} />}
+      </View>
+    </Pressable>;
+  };
+  return <Card style={{ gap: 12 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: c.text, fontWeight: '700', fontSize: 16, flex: 1 }}>Thème de fête</Text>{mode !== null && <Pill text={active ? `Actif : ${active.name}` : 'Aucun en ce moment'} tone={active ? 'accent' : 'neutral'} />}</View>
+    <Text style={{ color: c.text2, fontSize: 13, lineHeight: 19 }}>En automatique, chaque fête s’affiche à ses dates. Pour l’Aïd, un jour férié « Aïd » enregistré ci-dessous prime sur le calcul lunaire. Choisir une fête l’affiche tout de suite pour tout le monde.</Text>
+    <ErrorText text={error} />
+    {mode === null && !error ? <Loading rows={2} /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{(['auto', 'off', ...FESTIVE_IDS] as FestiveMode[]).map((m) => <Tile key={m} m={m} />)}</View>}
+  </Card>;
+}
+
 function Holidays() {
   const c = useTheme(), now = siteLocalNow().getFullYear(), years = [String(now), String(now + 1)];
   const [year, setYear] = useState(years[0]!), [items, setItems] = useState<Holiday[] | null>(null);
