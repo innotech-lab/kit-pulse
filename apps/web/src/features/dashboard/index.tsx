@@ -4,6 +4,7 @@ import { siteLocalNow, siteDay, serverNow, siteTime, type AttendanceDay, type Pe
 import { api, ApiError } from '../../core/api.ts';
 import type { Feature } from '../../core/feature.ts';
 import { useSession } from '../../core/session.tsx';
+import { MissingOutCard } from './MissingOut.tsx';
 import { Avatar, Button, Card, IconButton, Modal, DayLine, Empty, Loading, Notice, Page, Stat, Tag, useAutoRefresh, formatDuration } from '../../ui/components.tsx';
 
 type Period = 'day' | 'week' | 'month' | 'recap';
@@ -238,6 +239,8 @@ function DashboardPage() {
             </li>)}</ul>}
         </Card>
       </div>
+
+      {canSeeDays && <MissingOutCard />}
 
       {person && days && <PersonPanel person={person} days={days} onClose={() => setSelected(null)} />}
       <Modal open={detail !== null} size="lg" dismissible onClose={() => setDetail(null)} title={detail === 'present' ? 'Présents maintenant' : detail === 'late' ? 'Retards' : 'Absences non justifiées'} meta={detail === 'present' ? 'D’après le dernier pointage' : `Du ${short(from)} au ${short(to)}`}>

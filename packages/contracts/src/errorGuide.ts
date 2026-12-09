@@ -105,6 +105,7 @@ const CATALOG: Record<string, Entry> = {
   INVALID_SLOT: { kind: 'input', title: 'Créneau incorrect', hint: 'L’heure de fin doit suivre l’heure de début.' },
   NOT_FOUND: { kind: 'other', title: 'Introuvable', message: 'Cet élément n’existe plus ou a été supprimé.', hint: 'Actualisez la page.' },
   TOO_LARGE: { kind: 'input', title: 'Envoi trop volumineux', message: 'Les données envoyées dépassent la taille permise.', hint: 'Réessayez ; si cela continue, donnez la référence ci-dessous à l’administration.' },
+  OUT_BEFORE_IN: { kind: 'input', title: 'Heure de départ trop tôt', hint: 'Choisissez une heure après l’arrivée de la personne.' },
   NOT_IMPLEMENTED: { kind: 'server', title: 'Fonction pas encore disponible' },
 };
 

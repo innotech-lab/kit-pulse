@@ -2,10 +2,11 @@
 // Équipe (RH, admin, coordination) ou mes présences. Filtres par statut et par personne.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { siteLocalNow, type AttendanceDay, type DirectoryEntry } from '@kit-pulse/contracts';
+import { siteInstant, siteLocalNow, type AttendanceDay, type DirectoryEntry } from '@kit-pulse/contracts';
+import { useSession } from './Auth';
 import { api } from './api';
 import { Icon } from './icons';
-import { Avatar, Chips, Empty, ErrorText, ListItem, Loading, Pill, Screen, useTheme, type Tone } from './ui';
+import { Avatar, Button, Chips, Empty, ErrorText, Input, Label, ListItem, Loading, Pill, Screen, Sheet, useTheme, type Tone } from './ui';
 import { duration, isoDay, shiftDate, time } from './time';
 
 type Filter = 'all' | 'late' | 'absent' | 'missing';
@@ -47,6 +48,9 @@ function TeamPresence({ team = true }: { team?: boolean }) {
   useEffect(() => { if (team) api<DirectoryEntry[]>('GET', '/users/directory').then((d) => setNames(new Map(d.map((x) => [x.id, x])))).catch(() => {}); }, [team]);
 
   const who = (id: number) => names.get(id)?.fullName ?? 'Personne inconnue';
+  // RH et admin : un départ oublié se complète ici (heure + motif, tracé dans le journal).
+  const { user } = useSession(), canFix = user?.role === 'HR' || user?.role === 'ADMIN';
+  const [fixing, setFixing] = useState<AttendanceDay | null>(null);
   const visible = useMemo(() => (days ?? []).filter((d) => {
     if (['OFF', 'HOLIDAY'].includes(d.status) && !d.firstIn) return false; // jours non travaillés : bruit
     if (filter === 'late' && d.status !== 'LATE') return false;
@@ -105,7 +109,8 @@ function TeamPresence({ team = true }: { team?: boolean }) {
             {list.map((d, i) => {
               const s = status(d);
               const flags = [d.arrivalPending && 'Arrivée à valider', d.missingOut && 'Départ non pointé', d.minutesEarly + d.minutesAfter > 0 && `${duration(d.minutesEarly + d.minutesAfter)} d’heures sup`, d.justified && d.status === 'LATE' && 'Retard justifié', d.justificationStatus === 'PENDING' && 'Justification en attente'].filter(Boolean) as string[];
-              return <View key={`${d.userId}-${d.workDate}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: i === list.length - 1 ? 0 : 1, borderColor: c.line }}>
+              const fixable = canFix && d.missingOut;
+              return <Pressable key={`${d.userId}-${d.workDate}`} disabled={!fixable} accessibilityRole={fixable ? 'button' : undefined} accessibilityHint={fixable ? 'Ajouter l’heure de départ' : undefined} onPress={() => setFixing(d)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: i === list.length - 1 ? 0 : 1, borderColor: c.line }}>
                 {team && view === 'day' && <Avatar name={who(d.userId)} size={40} />}
                 <View style={{ flex: 1, gap: 3 }}>
                   {team && view === 'day' && <Text style={{ color: c.text, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{who(d.userId)}</Text>}
@@ -114,14 +119,39 @@ function TeamPresence({ team = true }: { team?: boolean }) {
                     <Text style={{ color: c.text2, fontSize: 13, fontVariant: ['tabular-nums'] }}>{d.firstIn ? `${time(d.firstIn)} → ${d.lastOut ? time(d.lastOut) : d.missingOut ? '?' : '…'}` : 'Pas de pointage'}</Text>
                   </View>
                   {flags.length > 0 && <Text style={{ color: d.missingOut ? c.danger : c.muted, fontSize: 12 }} numberOfLines={2}>{flags.join(' · ')}</Text>}
+                  {fixable && <Text style={{ color: c.accent, fontSize: 12, fontWeight: '700' }}>Ajouter le départ</Text>}
                 </View>
                 <Pill text={s.text} tone={s.tone} />
-              </View>;
+              </Pressable>;
             })}
           </View>
         </ListItem>;
       })}
+    <AddDeparture day={fixing} name={fixing ? who(fixing.userId) : ''} onClose={() => setFixing(null)} onDone={() => { setFixing(null); void load(); }} />
   </Screen>;
+}
+
+/** Départ non pointé : la RH ou l'admin saisit l'heure réelle de départ (heure de Bujumbura) et le motif. */
+function AddDeparture({ day, name, onClose, onDone }: { day: AttendanceDay | null; name: string; onClose: () => void; onDone: () => void }) {
+  const [at, setAt] = useState('17:00'), [reason, setReason] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { setAt('17:00'); setReason(''); setError(''); }, [day]);
+  if (!day) return null;
+  const valid = /^([01]\d|2[0-3]):[0-5]\d$/.test(at) && reason.trim().length >= 3;
+  async function save() {
+    if (!day) return;
+    setBusy(true); setError('');
+    try { await api('POST', '/presence/manual', { userId: day.userId, type: 'OUT', at: siteInstant(day.workDate, at).toISOString(), reason: reason.trim() }); onDone(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible'); }
+    finally { setBusy(false); }
+  }
+  return <Sheet visible title="Ajouter le départ" onClose={onClose}>
+    <Label>{name} · {new Date(`${day.workDate}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}{day.firstIn ? ` · arrivée à ${time(day.firstIn)}` : ''}</Label>
+    <Input label="Heure de départ (HH:MM)" icon="clock" value={at} onChangeText={setAt} keyboardType="numbers-and-punctuation" maxLength={5} />
+    <Input label="Motif" value={reason} onChangeText={setReason} placeholder="Ex. : oubli, confirmé par la personne" maxLength={300} />
+    <Label muted>La correction est tracée dans le journal et la personne est prévenue.</Label>
+    <ErrorText text={error} />
+    <Button title={busy ? 'Enregistrement…' : 'Enregistrer le départ'} disabled={!valid || busy} onPress={save} />
+  </Sheet>;
 }
 
 /** Mes présences : mois par mois, chiffres clés, calendrier coloré et détail de chaque journée. */

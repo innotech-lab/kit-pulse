@@ -8,7 +8,7 @@ import { arrivalSignals, faceCheckOnly, offlinePunch, webPunch } from './webPunc
 import { DAY_LIMIT, remindMissingOut } from './missingOut.ts';
 import { ROOT } from '../../../../../db/lib.ts';
 import type { Ctx } from '../../core/context.ts';
-import { conflict, HttpError, notFound } from '../../core/errors.ts';
+import { badRequest, conflict, HttpError, notFound } from '../../core/errors.ts';
 import { createModule, parse } from '../../core/module.ts';
 import { notify } from '../../core/notify.ts';
 import { localParts } from '../../core/time.ts';
@@ -84,10 +84,19 @@ export default function presenceModule(ctx: Ctx) {
     if (!ctx.db.prepare('SELECT id FROM users WHERE id = ?').get(input.userId)) throw new HttpError(404, 'NOT_FOUND', 'Personne introuvable.');
     if (new Date(input.at) > ctx.now()) throw new HttpError(400, 'FUTURE_PUNCH', 'Un pointage manuel ne peut pas etre dans le futur.');
     const workDate = localParts(new Date(input.at), ctx.config.timezone).date;
+    if (input.type === 'OUT') {
+      // Départ oublié : il doit suivre l'arrivée du même jour et ne pas doubler un départ déjà là.
+      const day = ctx.db.prepare("SELECT type, at FROM punches WHERE user_id = ? AND work_date = ? AND review_status != 'REJECTED' ORDER BY at").all(input.userId, workDate) as { type: 'IN' | 'OUT'; at: string }[];
+      const lastIn = [...day].reverse().find((p) => p.type === 'IN');
+      if (!lastIn) throw conflict('WRONG_ORDER', 'Aucune arrivée ce jour-là : ajoutez d’abord l’arrivée.');
+      if (new Date(input.at) <= new Date(lastIn.at)) throw badRequest('OUT_BEFORE_IN', 'L’heure de départ doit être après l’arrivée.');
+      if (day.some((p) => p.type === 'OUT' && p.at > lastIn.at)) throw conflict('DUPLICATE', 'Un départ est déjà enregistré pour cette journée.');
+    }
     const r = ctx.db.prepare("INSERT INTO punches (user_id, type, at, work_date, simulated, source, reason, created_by) VALUES (?,?,?,?,0,'MANUAL',?,?)")
       .run(input.userId, input.type, input.at, workDate, input.reason, user.id);
     const id = Number(r.lastInsertRowid);
     audit(ctx, user.id, 'PUNCH_MANUAL', 'punch', id, { userId: input.userId, type: input.type, at: input.at, reason: input.reason });
+    if (input.userId !== user.id) notify(ctx, [input.userId], { kind: 'MISSING_OUT', title: input.type === 'OUT' ? 'Départ ajouté par la RH' : 'Arrivée ajoutée par la RH', body: `Journée du ${workDate} · ${localParts(new Date(input.at), ctx.config.timezone).time} · ${input.reason}`, link: '#pointage' });
     res.status(201);
     return toPunch(ctx.db.prepare('SELECT * FROM punches WHERE id = ?').get(id) as Record<string, unknown>);
   });

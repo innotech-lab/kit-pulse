@@ -40,3 +40,24 @@ test('Apres 21:00 la journee est terminee : un depart oublie ne laisse personne 
   now = new Date('2026-11-25T20:41:00Z'); // 22:41
   assert.equal(await present(), false);
 });
+
+test('Depart oublie : la RH ajoute le depart a la main (apres l arrivee, une seule fois), la personne est prevenue', async (t) => {
+  const api = await startTestApi({});
+  t.after(() => api.close());
+  const ctx = api.ctx;
+  ctx.now = () => new Date('2026-11-26T08:00:00Z');
+  const daniel = (ctx.db.prepare("SELECT id FROM users WHERE email LIKE 'daniel%'").get() as { id: number }).id;
+  ctx.db.prepare("INSERT INTO punches (user_id, type, at, work_date, source, reason, created_by, review_status) VALUES (?, 'IN', '2026-11-25T06:00:00Z', '2026-11-25', 'MANUAL', 'test', ?, 'APPROVED')").run(daniel, daniel);
+  const hr = await api.login('admin'), member = await api.login('stany');
+  const add = (at: string, cookie = hr) => api.call('POST', '/presence/manual', { cookie, body: { userId: daniel, type: 'OUT', at, reason: 'Oubli signale par la personne' } });
+  assert.equal((await add('2026-11-25T15:00:00Z', member)).status, 403);
+  assert.equal((await add('2026-11-25T05:00:00Z')).json.error.code, 'OUT_BEFORE_IN');
+  assert.equal((await add('2026-11-22T15:00:00Z')).json.error.code, 'WRONG_ORDER');
+  assert.equal((await add('2026-11-25T15:00:00Z')).status, 201);
+  assert.equal((await add('2026-11-25T15:30:00Z')).json.error.code, 'DUPLICATE');
+  const days = await api.call('GET', `/attendance?from=2026-11-25&to=2026-11-25`, { cookie: hr });
+  const day = days.json.find((d: { userId: number }) => d.userId === daniel);
+  assert.deepEqual([day.missingOut, day.lastOut], [false, '2026-11-25T15:00:00Z']);
+  const note = ctx.db.prepare("SELECT title, body FROM notifications WHERE user_id = ? AND title = 'Départ ajouté par la RH'").get(daniel) as { body: string };
+  assert.match(note.body, /17:00/);
+});
