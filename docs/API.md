@@ -13,7 +13,7 @@
 - Les corps de requête et de réponse sont décrits par les schémas Zod de `packages/contracts/src/` (`schemas.ts`, `v2.ts`, `leaves.ts`, `activity.ts`, `faceConsent.ts`).
 - Santé du service : `GET /api/health` → `{ "ok": true }` (sans compte).
 
-## Routes (86)
+## Routes (88)
 
 ### auth
 
@@ -104,6 +104,8 @@
 | PUT | `/api/attendance/schedule` | ADMIN, HR | ATT-003 | Modifier les horaires |
 | GET | `/api/attendance/holidays` | Tout compte | ATT-004 | Jours feries |
 | POST | `/api/attendance/holidays` | ADMIN, HR | ATT-004 | Ajouter un jour ferie |
+| GET | `/api/attendance/festive` | Sans compte | FETE-01 | Theme de fete du jour (couleurs, decor, message) |
+| PUT | `/api/attendance/festive` | ADMIN | FETE-01 | Theme de fete : automatique, coupe ou force |
 
 ### notifications
 

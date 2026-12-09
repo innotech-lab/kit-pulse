@@ -1,3 +1,4 @@
+import { FestiveProvider } from '../ui/festive.tsx';
 // GELE : Alain.
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from '@kit-pulse/contracts';
@@ -38,4 +39,4 @@ function Shell() {
   if (!current) return <p className="center">Aucune page disponible.</p>;
   return <Layout user={user} items={visible} active={current.path} onLogout={logout}><current.Component /></Layout>;
 }
-export const App = () => <SessionProvider><Shell /></SessionProvider>;
+export const App = () => <SessionProvider><FestiveProvider><Shell /></FestiveProvider></SessionProvider>;

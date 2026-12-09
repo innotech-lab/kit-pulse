@@ -20,7 +20,8 @@ import { STATUS_COLOR, STATUS_LABEL, Team } from '../src/Team';
 import { NotificationPeek, NotificationsPanel } from '../src/NotificationsPanel';
 import { onPushOpened, registerPush } from '../src/push';
 import { Arrivals, Devices, Justifications } from '../src/Reviews';
-import { Avatar, Button, Card, ErrorText, IconButton, ListItem, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
+import { Avatar, Button, Card, ErrorText, IconButton, ListItem, Logo, Notice, Row, Sheet, ThemeProvider, Touch, useTheme } from '../src/ui';
+import { FestiveGarland, FestiveGreeting, FestiveSky, useFestive } from '../src/festive';
 import { PermissionsGate } from '../src/Permissions';
 import { startOfflineSync } from '../src/offlineQueue';
 import { AppVersion } from '../src/UpdateBanner';
@@ -41,7 +42,7 @@ function Home() {
   const seen = useRef<number | null>(null);
   const insets = useSafeAreaInsets();
   const [justifyPrefill, setJustifyPrefill] = useState<{ kind: 'LATE' | 'ABSENCE'; date: string; key: number } | null>(null);
-  const c = useTheme(), [page, setPage] = useState<Page | null>(null), [unread, setUnread] = useState(0), [logoutError, setLogoutError] = useState('');
+  const c = useTheme(), festive = useFestive(), [page, setPage] = useState<Page | null>(null), [unread, setUnread] = useState(0), [logoutError, setLogoutError] = useState('');
   const [profile, setProfile] = useState(false), [bell, setBell] = useState(false);
   // Même logique que le web : vérification toutes les 20 s, carte « nouveauté » pour toute notification arrivée depuis la dernière fois.
   const refreshUnread = useCallback(async () => {
@@ -123,10 +124,13 @@ function Home() {
     {/* En-tête : profil à gauche, notifications à droite */}
     <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: c.bg }}>
       <View><IconButton icon="user" label={`Mon compte${myStatus ? ` · ${STATUS_LABEL[myStatus]}` : ''}`} onPress={() => setProfile(true)} />{myStatus && <View pointerEvents="none" style={{ position: 'absolute', right: 1, bottom: 1, width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: c.bg, backgroundColor: STATUS_COLOR[myStatus] }} />}</View>
-      <View style={{ flex: 1 }} />
+      <View style={{ flex: 1, alignItems: 'center' }}>{festive && <Logo height={30} />}</View>
       <IconButton icon="bell" label="Notifications" badge={unread} onPress={() => setBell(true)} />
     </View>
+    <FestiveGarland />
+    <FestiveGreeting />
     <ListItem style={{ flex: 1 }} key={current} index={0}>{content}</ListItem>
+    <FestiveSky />
     <ErrorText text={logoutError} />
 
     <TabBar bottom={Math.max(insets.bottom, 12)} floating={hr && pages.includes('dashboard') ? { key: 'dashboard', icon: 'grid', label: 'Tableau de bord' } : undefined} current={current} onSelect={(k) => go(k as Page)} tabs={visibleTabs.map((t, i) => ({ key: t.page, icon: t.icon, label: labels[t.page], count: count(t.page), center: i === 2 && t.page === home }))} />

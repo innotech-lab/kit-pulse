@@ -1,5 +1,7 @@
 // Dancile. Routes d'assiduite (ATT-001, ATT-002, ATT-004). ATT-003 (P1) coupe pour la demo.
-import { HolidayInput, Range, RangeForUser, SiteLocation, UpdateScheduleInput } from '@kit-pulse/contracts';
+import { FESTIVE_MODES, festiveFor, festiveTheme, HolidayInput, Range, RangeForUser, SiteLocation, UpdateScheduleInput, type FestiveMode } from '@kit-pulse/contracts';
+import { z } from 'zod';
+import { localParts } from '../../core/time.ts';
 import { saveSiteLocation, siteLocation } from './site.ts';
 import { transaction } from '../../../../../db/lib.ts';
 import { audit } from '../../core/audit.ts';
@@ -47,6 +49,25 @@ export default function attendanceModule(ctx: Ctx) {
     audit(ctx, user.id, 'HOLIDAY_SET', 'holiday', input.date, { label: input.label });
     res.status(201);
     return input;
+  });
+  // --- Thème de fête (public : la page de connexion se pare aussi) ---
+  const festiveMode = (): FestiveMode => {
+    const v = (ctx.db.prepare("SELECT value FROM settings WHERE key = 'festive_mode'").get() as { value: string } | undefined)?.value;
+    return (FESTIVE_MODES as string[]).includes(v ?? '') ? v as FestiveMode : 'auto';
+  };
+  const festive = () => {
+    const mode = festiveMode(), day = localParts(ctx.now(), ctx.config.timezone).date;
+    if (mode === 'off') return { mode, theme: null };
+    if (mode !== 'auto') return { mode, theme: festiveTheme(mode) };
+    const holidays = ctx.db.prepare('SELECT date, label FROM holidays WHERE date = ?').all(day) as { date: string; label: string }[];
+    return { mode, theme: festiveFor(day, holidays) };
+  };
+  route('get', '/festive', festive);
+  route('put', '/festive', ({ body, user }) => {
+    const { mode } = parse(z.object({ mode: z.enum(FESTIVE_MODES as [FestiveMode, ...FestiveMode[]]) }), body);
+    ctx.db.prepare("INSERT INTO settings (key, value) VALUES ('festive_mode', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(mode);
+    audit(ctx, user.id, 'FESTIVE_MODE_SET', 'settings', null, { mode });
+    return festive();
   });
   // --- V2-L2 (Claude) : lieu du KiT Hub ---
   route('get', '/site', () => siteLocation(ctx));

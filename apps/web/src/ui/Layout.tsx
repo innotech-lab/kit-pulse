@@ -6,6 +6,7 @@ import { Notifications } from './Notifications.tsx';
 import { NotificationPeek } from './NotificationPeek.tsx';
 import { NotificationsProvider, useNotifications } from './notificationsStore.tsx';
 import { InstallApp, InstallProposal } from './InstallApp.tsx';
+import { FestiveBanner, LogoDecor } from './festive.tsx';
 
 interface Props { user: User; items: { path: string; label: string }[]; active: string; onLogout: () => Promise<void>; children: ReactNode }
 const ICONS: Record<string, IconName> = { pointage: 'clock', tasks: 'tasks', agenda: 'calendar', attendance: 'attendance', equipe: 'team', dashboard: 'dashboard', reviews: 'review', arrivees: 'camera', admin: 'admin', conges: 'leave', recap: 'attendance' };
@@ -31,7 +32,7 @@ function Shell({ user, items, active, onLogout, children }: Props) {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand"><img src="/kithub.png" alt="KiT Hub" /><span className="brand-name">Pulse</span></div>
+        <div className="brand"><span className="logo-box"><img src="/kithub.png" alt="KiT Hub" /><LogoDecor /></span><span className="brand-name">Pulse</span></div>
         <nav aria-label="Menu principal">
           {groups.map((g) => <div key={g.label}>
             <div className="nav-label">{g.label}</div>
@@ -51,7 +52,7 @@ function Shell({ user, items, active, onLogout, children }: Props) {
           <IconButton icon="logout" label="Se déconnecter" onClick={() => { void onLogout(); }} />
         </div>
       </aside>
-      <main>{children}</main>
+      <main><FestiveBanner />{children}</main>
       <NotificationPeek onOpenAll={() => setPanel(true)} />
       <InstallProposal />
     </div>

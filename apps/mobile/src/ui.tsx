@@ -1,10 +1,11 @@
 // Design system mobile KIT-Pulse (thème clair uniquement). Couleurs du logo KiT Hub : violet (Hub) en principal,
 // cyan (l'arc) en repère « maintenant » et en second ton, noir du « KiT » pour le texte. Grandes cartes arrondies.
 import { describeError, siteLocalNow, type ErrorKind } from '@kit-pulse/contracts';
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { FEEDBACK_MS, FeedbackIcon, LetterBurst, Spinner, type Feedback } from './feedback';
 import { Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Icon as Feather, type IconName } from './icons';
+import { FestiveBurst, FestiveCardBackground, FestiveProvider, LogoDecor, useFestive } from './festive';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
@@ -19,7 +20,13 @@ const palette = {
 };
 export type Palette = typeof palette;
 const Theme = createContext<Palette>(palette);
-export function ThemeProvider({ children }: { children: ReactNode }) { return <Theme.Provider value={palette}>{children}</Theme.Provider>; }
+/** Couleurs habituelles, ou celles de la fête du jour (Noël, Nouvel An…) quand le serveur en annonce une. */
+export function ThemeProvider({ children }: { children: ReactNode }) { return <FestiveProvider><FestivePalette>{children}</FestivePalette></FestiveProvider>; }
+function FestivePalette({ children }: { children: ReactNode }) {
+  const f = useFestive();
+  const value = useMemo<Palette>(() => !f ? palette : { ...palette, accent: f.colors.accent, accentInk: f.colors.accentInk, accentSoft: f.colors.accentSoft, soft: f.colors.accentSoft, cyan: f.colors.accent2, cyanSoft: f.colors.accent2Soft, bg: f.colors.bg }, [f]);
+  return <Theme.Provider value={value}>{children}</Theme.Provider>;
+}
 export const useTheme = () => useContext(Theme);
 export type Tone = 'accent' | 'cyan' | 'ok' | 'warn' | 'danger' | 'neutral';
 export function toneColors(c: Palette, tone: Tone) {
@@ -46,7 +53,11 @@ export function Touch({ onPress, children, style, disabled, label, selected }: {
 
 /** Logo KiT Hub sur fond transparent : marque seule (arc + KiT + Hub) ou logo complet avec la signature. */
 export function Logo({ height = 36, full = false }: { height?: number; full?: boolean }) {
-  return <Image source={full ? require('../assets/kithub-logo.png') : require('../assets/kithub-mark.png')} accessibilityLabel="KiT Hub" resizeMode="contain" style={{ height, width: height * (full ? 525 / 311 : 525 / 217) }} />;
+  const width = height * (full ? 525 / 311 : 525 / 217);
+  return <View style={{ height, width }}>
+    <Image source={full ? require('../assets/kithub-logo.png') : require('../assets/kithub-mark.png')} accessibilityLabel="KiT Hub" resizeMode="contain" style={{ height, width }} />
+    <LogoDecor height={full ? height * 0.62 : height} width={width} />
+  </View>;
 }
 
 /** Écran défilant : en-tête (sur-titre, grand titre, actions) puis contenu. Tirer pour rafraîchir. */
@@ -65,8 +76,8 @@ export function Screen({ title, subtitle, eyebrow, children, right, onRefresh, o
 }
 
 export function Card({ children, style, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; tone?: 'accent' }) {
-  const c = useTheme();
-  return <View style={[{ backgroundColor: tone === 'accent' ? c.accent : c.surface, borderRadius: 22, padding: 18, gap: 12, shadowColor: '#16162a', shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 }, style]}>{children}</View>;
+  const c = useTheme(), festive = useFestive() && tone === 'accent';
+  return <View style={[{ backgroundColor: tone === 'accent' ? c.accent : c.surface, borderRadius: 22, padding: 18, gap: 12, shadowColor: '#16162a', shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 }, festive ? { overflow: 'hidden' } : null, style]}>{festive && <FestiveCardBackground />}{children}</View>;
 }
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   const c = useTheme();
@@ -118,7 +129,7 @@ export function Button({ title, onPress, secondary = false, danger = false, ligh
   return <Touch disabled={disabled && phase === 'idle'} onPress={() => void press()} label={title} style={{ minHeight: height, borderRadius: height / 2, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: secondary ? 1.5 : 0, borderColor: c.line }}>
     {/* Chargement : les lettres s'envolent et l'anneau tourne ; résultat : l'anneau devient V, croix, poubelle ou avion. */}
     {phase === 'busy' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}><View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View><Spinner color={fg} /></View> :
-    phase === 'done' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}>{celebrate && <View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View>}<FeedbackIcon kind={failed ? 'reject' : feedback} color={fg} quick={!celebrate} /></View> :
+    phase === 'done' && feedback ? <View style={{ alignItems: 'center', justifyContent: 'center' }}>{!failed && !secondary && <FestiveBurst />}{celebrate && <View style={{ position: 'absolute' }}><LetterBurst text={title} style={{ color: fg, fontWeight: '700', fontSize: 15 }} /></View>}<FeedbackIcon kind={failed ? 'reject' : feedback} color={fg} quick={!celebrate} /></View> :
       <Animated.View style={[{ flexDirection: 'row', gap: 8, alignItems: 'center', opacity: phase === 'busy' ? 0.55 : 1 }, textStyle]}>{icon && <Feather name={icon} size={18} color={fg} />}<Text style={{ color: fg, fontWeight: '700', fontSize: 15 }}>{phase === 'busy' ? `${title}…` : title}</Text></Animated.View>}
   </Touch>;
 }

@@ -1,3 +1,4 @@
+import { festiveBurst, HeroDecor } from '../../ui/festive.tsx';
 // Alain. Pointage (WEB-PUNCH-001/002) : une seule action proposee, la suivante ; frise de la journee ; semaine en cours.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { addSiteDays, lateness, lateLabel, serverNow, siteDay, siteFormat, siteMonday, siteTime, type AttendanceDay, type FaceCheckResult, type Punch, type PunchType } from '@kit-pulse/contracts';
@@ -140,7 +141,7 @@ function PunchPage() {
     setBusy(true); setError(''); setDone(null);
     try {
       const p = await punch(type, setStep, photo, user?.fullName ?? 'moi', frames);
-      setDone(p); load();
+      setDone(p); load(); festiveBurst(document.activeElement);
       setCapture((c) => (c ? { ...c, phase: 'sent', sentAt: p.at } : c));
     }
     catch (e) { setError((e as Error).message); setStep(null); setCapture((c) => (c ? { ...c, phase: 'result' } : c)); }
@@ -218,6 +219,7 @@ function PunchPage() {
   return (
     <Page title="Pointage" meta={siteFormat(now, { weekday: 'long', day: 'numeric', month: 'long' })}>
       <section className="card punch-hero">
+        <HeroDecor />
         <div className="punch-top">
           <div>
             <div className="punch-clock num"><Clock now={now} /></div>

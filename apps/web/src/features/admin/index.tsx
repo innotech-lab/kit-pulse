@@ -5,6 +5,7 @@ import type { Feature } from '../../core/feature.ts';
 import { Button, Card, Empty, Field, TimeField, Loading, Modal, Notice, Page, SelectField, Tag, useConfirm, useAutoRefresh } from '../../ui/components.tsx';
 import { FaceEnrollment } from './FaceEnrollment.tsx';
 import { WebDevices } from './WebDevices.tsx';
+import { FestiveSettings } from './FestiveSettings.tsx';
 import { useNotifications } from '../../ui/notificationsStore.tsx';
 
 type AdminTab = 'accounts' | 'devices' | 'holidays' | 'schedule';
@@ -125,10 +126,10 @@ function AdminPage() {
         <Notice>Retard à partir de {timeAfterGrace(1)} · Absent si aucun pointage à {timeAfterGrace(0)} passé · Heures sup avant {startTime} et après {endTime} (au-delà de 15 min)</Notice>
         <div className="feature-actions"><Button type="submit" disabled={saving}>Enregistrer</Button></div>
       </form>}
-    </Card> : tab === 'holidays' ? <Card title="Jours fériés" meta={`${holidays.length} jours`}>
+    </Card> : tab === 'holidays' ? <><FestiveSettings /><Card title="Jours fériés" meta={`${holidays.length} jours`}>
       <div className="segmented" role="group" aria-label="Année" style={{ justifySelf: 'start' }}>{['2026', '2027'].map((y) => <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)}>{y}</button>)}</div>
       {loading ? <Loading /> : holidays.length === 0 ? <Empty title="Aucun jour férié pour cette année" /> : <div className="table-scroll"><ul className="holiday-grid">{holidays.map((h) => { const d = new Date(`${h.date}T12:00:00`); const est = h.label.toLocaleLowerCase('fr').includes('estimée'); return <li key={h.date}><span className="holiday-date"><strong>{d.getDate()}</strong><span>{d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span></span><span className="holiday-text"><span>{h.label.replace(' (date estimée)', '').replace(', date estimée)', ')')}</span><small>{d.toLocaleDateString('fr-FR', { weekday: 'long' })}{d.getDay() === 0 || d.getDay() === 6 ? ' · week-end' : ''}</small></span>{est && <Tag tone="warn">Estimée</Tag>}</li>; })}</ul></div>}
-    </Card> : <>
+    </Card></> : <>
     {tab === 'accounts' && <Card title="Comptes" meta={`${users.length} comptes`}>
       {loading ? <Loading /> : tab === 'accounts' ? users.length === 0 ? <Empty title="Aucun compte" /> : <div className="table-scroll"><table><thead><tr><th>Personne</th><th>ID KIT-HUB</th><th>Rôle</th><th>Statut</th><th>Actions</th></tr></thead><tbody>{users.map((u) => <tr key={u.id}><td><strong>{u.fullName}</strong><div className="muted">{u.email}</div>{faceStatuses[u.id]?.enrolled && <Tag tone="ok">Visage enregistré</Tag>}</td><td className="mono">{u.badgeId}</td><td><Tag tone={u.role === 'ADMIN' ? 'accent' : 'neutral'}>{roles[u.role]}</Tag></td><td><Tag tone={u.isActive ? 'ok' : 'neutral'}>{u.isActive ? 'Actif' : 'Inactif'}</Tag></td><td><div className="feature-actions"><Button variant="secondary" size="sm" icon="edit" onClick={() => edit(u)}>Modifier</Button><Button variant="secondary" size="sm" icon="camera" disabled={!u.isActive} onClick={() => void openFace(u)}>Visage</Button><Button variant="secondary" size="sm" icon="key" disabled={saving} onClick={() => void resetPassword(u)}>Réinitialiser le mot de passe</Button><Button variant={u.isActive ? 'danger' : 'secondary'} size="sm" icon={u.isActive ? 'userX' : 'userCheck'} disabled={saving} onClick={() => void toggle(u)}>{u.isActive ? 'Désactiver' : 'Réactiver'}</Button></div></td></tr>)}</tbody></table></div> : null}
     </Card>}

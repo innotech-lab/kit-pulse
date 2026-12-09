@@ -8,3 +8,4 @@ export * from './faceConsent.ts';
 export * from './lateness.ts';
 export * from './clock.ts';
 export * from './errorGuide.ts';
+export * from './festive.ts';

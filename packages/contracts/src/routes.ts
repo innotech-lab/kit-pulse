@@ -72,6 +72,8 @@ export const ROUTES: RouteDef[] = [
   r('Dancile', 'attendance', 'put', '/schedule', HR, 'ATT-003', 'Modifier les horaires'),
   r('Dancile', 'attendance', 'get', '/holidays', 'ALL', 'ATT-004', 'Jours feries'),
   r('Dancile', 'attendance', 'post', '/holidays', HR, 'ATT-004', 'Ajouter un jour ferie'),
+  r('Claude', 'attendance', 'get', '/festive', 'PUBLIC', 'FETE-01', 'Theme de fete du jour (couleurs, decor, message)'),
+  r('Claude', 'attendance', 'put', '/festive', ADMIN, 'FETE-01', 'Theme de fete : automatique, coupe ou force'),
   r('Dancile', 'justifications', 'post', '/', 'ALL', 'JUS-001', 'Justifier un retard ou une absence'),
   r('Dancile', 'justifications', 'get', '/me', 'ALL', 'JUS-001', 'Mes justifications'),
   r('Dancile', 'justifications', 'get', '/', HR, 'JUS-002', 'Justifications a traiter'),
