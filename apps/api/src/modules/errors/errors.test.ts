@@ -23,3 +23,16 @@ test('ERR-01 : chaque erreur a une reference, retrouvee dans le journal ; echecs
     assert.equal(describeError({ code: 'LOCAL', status: -1, message: 'Champ vide' }).reference, null);
   } finally { await api.close(); }
 });
+
+test('photo de pointage de 300 Ko acceptee par le serveur (plus de « Requete invalide » sur les bons appareils photo)', async () => {
+  const api = await startTestApi();
+  try {
+    const member = await api.login('daniel');
+    const big = `data:image/jpeg;base64,${'A'.repeat(300_000)}`;
+    for (const path of ['/presence/face-check', '/presence/web-punch']) {
+      const r = await api.call('POST', path, { cookie: member, body: { type: 'IN', photo: big, livenessFrames: [big.slice(0, 150_000)] } });
+      assert.notEqual(r.json?.error?.code, 'BAD_REQUEST', `${path} : corps refuse par sa taille`);
+      assert.notEqual(r.status, 413);
+    }
+  } finally { await api.close(); }
+});

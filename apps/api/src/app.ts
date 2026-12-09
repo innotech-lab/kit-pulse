@@ -21,7 +21,8 @@ export async function createApp(ctx: Ctx) {
     next();
   });
   // Le pointage d'arrivee transporte une photo (JPEG < 300 Ko) : limite plus large pour cette seule route.
-  app.use('/api/presence/punch', express.json({ limit: '450kb' }));
+  // Pointage avec photo (arrivée, contrôle du visage, hors ligne) : photo + images du « vivant ». Rester sous le 1 Mo de nginx.
+  for (const route of ['/api/presence/punch', '/api/presence/web-punch', '/api/presence/face-check', '/api/presence/offline-punch']) app.use(route, express.json({ limit: '950kb' }));
   app.use('/api/users', express.json({ limit: '2mb' }));
   app.use('/api', express.json({ limit: '100kb' }));
   // Heure du serveur dans chaque reponse : le web et l'app l'affichent a la place de l'horloge de l'appareil.
