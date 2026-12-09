@@ -21,9 +21,14 @@ export default function authModule(ctx: Ctx) {
     if (recent.length >= MAX_FAILS) throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Trop de tentatives. Reessayer dans 15 minutes.');
     const row = ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(input.email);
     const ok = verifyPassword(input.password, (row?.password_hash as string | undefined) ?? DUMMY);
-    if (!row || !ok || row.is_active !== 1) {
+    if (!row || !ok) {
       fails.set(key, [...recent, now]);
       throw new HttpError(401, 'BAD_CREDENTIALS', 'Email ou mot de passe incorrect.');
+    }
+    // Bon mot de passe mais compte désactivé : on le dit (seul le titulaire du mot de passe l'apprend).
+    if (row.is_active !== 1) {
+      audit(ctx, row.id as number, 'LOGIN_DISABLED', 'user', row.id as number);
+      throw new HttpError(403, 'ACCOUNT_DISABLED', 'Ce compte a été désactivé.');
     }
     fails.delete(key);
     openSession(ctx, res, row.id as number, isMobileClient(req));

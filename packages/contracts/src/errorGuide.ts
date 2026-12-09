@@ -63,6 +63,7 @@ type Entry = { kind: ErrorKind; title: string; message?: string; hint?: string }
 const CATALOG: Record<string, Entry> = {
   // Connexion
   OFFLINE: { kind: 'network', title: 'Pas de connexion', message: 'Le serveur KIT-Pulse est injoignable.', hint: 'Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.' },
+  ACCOUNT_DISABLED: { kind: 'login', title: 'Compte désactivé', message: 'Votre compte KiT Hub a été désactivé : vous ne pouvez plus vous connecter.', hint: 'Si vous pensez que c’est une erreur, contactez la RH ou l’administration.' },
   BAD_CREDENTIALS: { kind: 'login', title: 'E-mail ou mot de passe incorrect', message: 'Aucun compte ne correspond à cette adresse et à ce mot de passe.', hint: 'Vérifiez l’orthographe de l’adresse et les majuscules du mot de passe. Mot de passe oublié : demandez à l’administration de le réinitialiser.' },
   INACTIVE_USER: { kind: 'login', title: 'Compte désactivé', hint: 'Contactez l’administration pour le réactiver.' },
   TOO_MANY_ATTEMPTS: { kind: 'login', title: 'Trop de tentatives', message: 'Plusieurs mots de passe incorrects à la suite : la connexion est bloquée pendant 15 minutes.', hint: 'Patientez 15 minutes, ou demandez une réinitialisation à l’administration.' },

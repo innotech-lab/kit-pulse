@@ -30,7 +30,12 @@ test('un compte desactive perd immediatement son acces', async (t) => {
   const cookie = await api.login('daniel');
   api.ctx.db.exec('UPDATE users SET is_active = 0 WHERE id = 4');
   assert.equal((await api.call('GET', '/auth/me', { cookie })).status, 401);
-  assert.equal((await api.call('POST', '/auth/login', { body: { email: 'daniel@kitpulse.local', password: 'KitPulse-dev-2026' } })).status, 401);
+  // Bon mot de passe : message « compte désactivé » ; mauvais mot de passe : message habituel (rien n'est révélé).
+  const disabled = await api.call('POST', '/auth/login', { body: { email: 'daniel@kitpulse.local', password: 'KitPulse-dev-2026' } });
+  assert.deepEqual([disabled.status, disabled.json.error.code], [403, 'ACCOUNT_DISABLED']);
+  assert.equal(disabled.cookie, '');
+  const wrong = await api.call('POST', '/auth/login', { body: { email: 'daniel@kitpulse.local', password: 'mauvais-mot-de-passe' } });
+  assert.deepEqual([wrong.status, wrong.json.error.code], [401, 'BAD_CREDENTIALS']);
 });
 test('blocage apres 8 echecs', async (t) => {
   const api = await startTestApi(); t.after(() => api.close());

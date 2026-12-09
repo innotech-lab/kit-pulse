@@ -25,3 +25,9 @@ test('erreurs inconnues : serveur, droits, conflit, ou message local de la page'
   assert.equal(describeError({ code: 'X', status: 403, message: 'Non.' }).kind, 'rights');
   assert.equal(describeError('Autorisez la caméra.').message, 'Autorisez la caméra.');
 });
+
+test('compte desactive : fenetre dediee, pas « e-mail ou mot de passe incorrect »', () => {
+  const v = describeError({ code: 'ACCOUNT_DISABLED', status: 403, message: 'Ce compte a été désactivé.' });
+  assert.equal(v.title, 'Compte désactivé');
+  assert.match(v.hint ?? '', /RH ou l’administration/);
+});
