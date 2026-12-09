@@ -113,7 +113,9 @@ const CATALOG: Record<string, Entry> = {
 /** Fenêtre à afficher pour une erreur : par son code (connu grâce à l'appel API), sinon par son seul message. */
 export function describeError(input: ErrorInfo | string): ErrorView {
   const info: ErrorInfo = typeof input === 'string' ? lookupError(input) ?? { code: 'LOCAL', status: -1, message: input } : input;
-  return { ...viewOf(info), reference: referenceOf(info) };
+  const view = viewOf(info);
+  // Refus attendus (connexion, champ à corriger) : la personne sait quoi faire, la ligne technique serait du bruit.
+  return { ...view, reference: view.kind === 'login' || view.kind === 'input' ? null : referenceOf(info) };
 }
 function viewOf(info: ErrorInfo): Omit<ErrorView, 'reference'> {
   const entry = CATALOG[info.code];

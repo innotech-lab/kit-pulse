@@ -30,4 +30,6 @@ test('compte desactive : fenetre dediee, pas « e-mail ou mot de passe incorrect
   const v = describeError({ code: 'ACCOUNT_DISABLED', status: 403, message: 'Ce compte a été désactivé.' });
   assert.equal(v.title, 'Compte désactivé');
   assert.match(v.hint ?? '', /RH ou l’administration/);
+  assert.equal(describeError({ code: 'ACCOUNT_DISABLED', status: 403, message: 'x', ref: 'ABC234', method: 'POST', path: '/auth/login' }).reference, null);
+  assert.match(describeError({ code: 'INTERNAL', status: 500, message: 'x', ref: 'ABC234' }).reference ?? '', /Réf. ABC234/);
 });
